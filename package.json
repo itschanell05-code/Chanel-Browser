@@ -1,7 +1,7 @@
 {
   "name": "chanel-browser",
   "productName": "Chanel Browser",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "Navegador corporativo de prueba",
   "author": "Chanel Browser",
@@ -34,10 +34,12 @@
       "artifactName": "Chanel-Browser-Setup-${version}-${arch}.${ext}"
     },
     "nsis": {
-      "oneClick": false,
+      "oneClick": true,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "deleteAppDataOnUninstall": false
+      "allowToChangeInstallationDirectory": false,
+      "deleteAppDataOnUninstall": false,
+      "allowElevation": false,
+      "runAfterFinish": true
     },
     "publish": {
       "provider": "github",
