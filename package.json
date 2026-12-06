@@ -1,7 +1,50 @@
 {
-  "name":"chanel-browser", "productName":"Chanel Browser", "version":"0.4.0", "private":true,
-  "description":"Navegador corporativo de prueba", "author":"Chanel Browser", "main":"app/main.js",
-  "scripts":{"start":"electron .","test":"node test-policy.js && node test-popup.js && node test-tab-history.js && node tests/remote.test.js && node tests/updater.test.js","dist":"electron-builder --win nsis --x64 --publish always"},
-  "dependencies":{"electron-updater":"6.8.11"},"devDependencies":{"electron":"45.6.1","electron-builder":"26.0.12"},
-  "build":{"appId":"space.chanelproyecciones.browser","productName":"Chanel Browser","files":["app/**/*","package.json"],"directories":{"output":"dist"},"win":{"target":"nsis","icon":"Chanel-Browser.ico","artifactName":"Chanel-Browser-Setup-${version}-${arch}.${ext}"},"nsis":{"oneClick":false,"perMachine":false,"allowToChangeInstallationDirectory":true,"deleteAppDataOnUninstall":false},"publish":{"provider":"github","owner":"itschanell05-code","repo":"Chanel-Browser","releaseType":"draft","private":false}}
+  "name": "chanel-browser",
+  "productName": "Chanel Browser",
+  "version": "0.4.1",
+  "private": true,
+  "description": "Navegador corporativo de prueba",
+  "author": "Chanel Browser",
+  "main": "app/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --check app/main.js && node --check app/renderer.js && node --check app/remote.js && node --check app/vault.js && node test-policy.js && node test-popup.js && node test-tab-history.js && node tests/remote.test.js && node tests/updater.test.js && node tests/vault.test.js",
+    "dist": "electron-builder --win nsis --x64 --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "space.chanelproyecciones.browser",
+    "productName": "Chanel Browser",
+    "files": [
+      "app/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "Chanel-Browser.ico",
+      "artifactName": "Chanel-Browser-Setup-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "itschanell05-code",
+      "repo": "Chanel-Browser",
+      "releaseType": "draft",
+      "private": false
+    }
+  }
 }
