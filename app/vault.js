@@ -12,7 +12,8 @@ function createVault({safeStorage,clipboard,file,allowOrigin}){
  function add({url,username,password}){if(!records)throw Error('Desbloquea la bóveda.');if(typeof url!=='string'||typeof username!=='string'||typeof password!=='string'||!password||password.length>1024||username.length>256)throw Error('Datos inválidos.');const u=new URL(url);if(u.protocol!=='https:'||u.username||u.password||!allowOrigin(u.href))throw Error('Solo sitios HTTPS autorizados.');const origin=u.origin;if(records.length>=100&&!records.some(x=>x.origin===origin&&x.username===username))throw Error('Límite de 100 credenciales.');const previous=records;records=records.filter(x=>!(x.origin===origin&&x.username===username));records.push({id:crypto.randomUUID(),origin,username,password});try{persist();}catch(e){records=previous;throw e;}}
  function remove(id){if(!records)throw Error('Desbloquea la bóveda.');const previous=records;records=records.filter(x=>x.id!==id);try{persist();}catch(e){records=previous;throw e;}}
  function copy(id){const item=records?.find(x=>x.id===id);if(!item)throw Error('Credencial no disponible.');clearCopy();copied=item.password;clipboard.writeText(copied);clearTimer=setTimeout(clearCopy,30000);}
+ function forOrigin(id,origin){const item=records?.find(x=>x.id===id&&x.origin===origin);if(!item||!allowOrigin(origin+'/'))throw Error('Contraseña no disponible para esta página.');return {origin:item.origin,username:item.username,password:item.password};}
  function erase(){lock();fs.rmSync(file(),{force:true});}
- return {state,unlock,lock,add,remove,copy,erase};
+ return {state,unlock,lock,add,remove,copy,erase,forOrigin};
 }
 module.exports={createVault};
