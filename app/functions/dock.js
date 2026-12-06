@@ -173,7 +173,7 @@
     console.debug('[Chanel Dock] Ancho lateral detectado:',w,'px');
   }
   function sync(){
-    if(!alive)return;const h=getHeader();if(!h){if(header){window.ChanelDock?.destroy?.();}return;}
+    if(!alive)return;const h=getHeader();if(!h)return;
     const menu=getMenu(),logo=getLogo();
     const switches=$$('.workbench-view-mode-switch');
     const modes=switches.flatMap(e=>$$('button.workbench-view-mode-switch__button',e));
