@@ -1,0 +1,53 @@
+name: Publicar instalador Windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: chanel-browser-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+      - name: Ejecutar pruebas
+        run: npm test
+      - name: Verificar versión nueva
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = node -p "require('./package.json').version"
+          $tag = "v$version"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) { throw "Ya existe $tag. Aumenta version en package.json." }
+          exit 0
+      - name: Compilar y publicar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run dist
+      - name: Guardar copia de compilación
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chanel-Browser-Windows
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+      - name: Publicar release verificada
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if (!(Test-Path dist/latest.yml) -or !(Get-ChildItem dist/*.exe)) { throw "Faltan archivos de actualización" }
+          $tag = 'v' + (node -p "require('./package.json').version")
+          gh release edit $tag --draft=false --latest --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw "No se publicó el release" }

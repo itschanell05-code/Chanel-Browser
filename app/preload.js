@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('ne',{command:(cmd,value)=>ipcRenderer.send('ne:command',cmd,value),onState:fn=>ipcRenderer.on('ne:state',(_e,s)=>fn(s)),onFind:fn=>ipcRenderer.on('ne:find',(_e,r)=>fn(r)),onFindOpen:fn=>ipcRenderer.on('ne:findOpen',()=>fn()),onFocus:fn=>ipcRenderer.on('ne:focus',()=>fn())});

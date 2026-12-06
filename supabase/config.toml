@@ -1,0 +1,3 @@
+project_id = "chanel-browser"
+[functions.browser-publish]
+verify_jwt = false

@@ -1,0 +1,5 @@
+const assert=require('node:assert/strict'),p=require('./app/policy');
+for(const host of ['https://cc.exprescredito.com','https://cc.cashimax.com','https://cc.rapikredito.com','https://accounts.google.com','https://www.gob.mx/curp/','https://www.banxico.org.mx/cep/'])assert(p.allowed(host),host);
+for(const host of ['http://cc.exprescredito.com','https://cc.exprescredito.com.evil.com','https://evil.com/?cc.exprescredito.com','https://www.gob.mx/otro','https://www.banxico.org.mx/otro','https://user@cc.exprescredito.com','javascript:alert(1)','file:///c:/','https://cc.exprescredito.com:444'])assert(!p.allowed(host),host);
+assert(p.allowedFrame('https://www.google.com/recaptcha/api2/anchor'));assert(!p.allowed('https://www.google.com/recaptcha/api2/anchor'));
+p.apply({domains:['example.com/path/'],screenshots:true,downloads:false,media:false});assert(p.allowed('https://example.com/path/a'));assert(!p.allowed('https://example.com/pathology'));assert(!p.allowed('https://cc.cashimax.com'));assert.throws(()=>p.validate({domains:['*.example.com']}));console.log('Pruebas de política correctas');

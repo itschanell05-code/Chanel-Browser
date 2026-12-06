@@ -1,0 +1,35 @@
+{
+  "revision": 1,
+  "config": {
+    "domains": [
+      "cc.exprescredito.com",
+      "cc.cashimax.com",
+      "cc.rapikredito.com",
+      "chanelproyecciones.space",
+      "mail.google.com",
+      "meet.google.com",
+      "www.banxico.org.mx/cep/",
+      "www.gob.mx/curp/",
+      "chanel-ne.netlify.app",
+      "www.chanelproyecciones.space",
+      "accounts.google.com",
+      "account.google.com",
+      "myaccount.google.com",
+      "oauth2.googleapis.com",
+      "gmail.googleapis.com",
+      "apis.google.com",
+      "consent.google.com",
+      "www.gmail.com",
+      "gmail.com",
+      "banxico.org.mx/cep/",
+      "gob.mx/curp/",
+      "consultas.curp.gob.mx",
+      "www.curp.gob.mx",
+      "curp.gob.mx",
+      "www.renapo.gob.mx"
+    ],
+    "screenshots": true,
+    "downloads": true,
+    "media": false
+  }
+}
