@@ -1,0 +1,18 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+function createVault({safeStorage,clipboard,file,allowOrigin}){
+ let records=null,key=null,salt=null,activeFile=null,clearTimer=null,copied=null;
+ function clearCopy(){if(clearTimer)clearTimeout(clearTimer);clearTimer=null;if(copied!==null&&clipboard.readText()===copied)clipboard.clear();copied=null;}
+ function lock(){clearCopy();if(key)key.fill(0);key=null;records=null;salt=null;activeFile=null;}
+ function available(){return safeStorage.isEncryptionAvailable()&&safeStorage.getSelectedStorageBackend?.()!=='basic_text';}
+ function derive(master,s){if(typeof master!=='string'||master.length<10||master.length>256)throw Error('Usa una clave maestra de 10 a 256 caracteres.');return crypto.scryptSync(master,s,32);}
+ function persist(){if(!records||!key||!activeFile||!available())throw Error('Bóveda bloqueada.');const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',key,iv);const data=Buffer.concat([cipher.update(JSON.stringify(records),'utf8'),cipher.final()]);const envelope={version:1,salt:salt.toString('base64'),iv:iv.toString('base64'),tag:cipher.getAuthTag().toString('base64'),data:data.toString('base64')};fs.mkdirSync(path.dirname(activeFile),{recursive:true});const tmp=activeFile+'.tmp';fs.writeFileSync(tmp,safeStorage.encryptString(JSON.stringify(envelope)),{mode:0o600});fs.renameSync(tmp,activeFile);}
+ function unlock(master){lock();if(!available())throw Error('El cifrado del sistema no está disponible.');activeFile=file();try{if(fs.existsSync(activeFile)){const box=JSON.parse(safeStorage.decryptString(fs.readFileSync(activeFile)));if(box.version!==1)throw Error();salt=Buffer.from(box.salt,'base64');key=derive(master,salt);const dec=crypto.createDecipheriv('aes-256-gcm',key,Buffer.from(box.iv,'base64'));dec.setAuthTag(Buffer.from(box.tag,'base64'));records=JSON.parse(Buffer.concat([dec.update(Buffer.from(box.data,'base64')),dec.final()]).toString('utf8'));if(!Array.isArray(records))throw Error();}else{salt=crypto.randomBytes(16);key=derive(master,salt);records=[];persist();}}catch(e){lock();throw Error('No se pudo abrir la bóveda. Revisa tu clave maestra y el cifrado de Windows.');}}
+ function state(){return {unlocked:!!records,available:available(),exists:fs.existsSync(file()),items:records?records.map(({id,origin,username})=>({id,origin,username})):[]};}
+ function add({url,username,password}){if(!records)throw Error('Desbloquea la bóveda.');if(typeof url!=='string'||typeof username!=='string'||typeof password!=='string'||!password||password.length>1024||username.length>256)throw Error('Datos inválidos.');const u=new URL(url);if(u.protocol!=='https:'||u.username||u.password||!allowOrigin(u.href))throw Error('Solo sitios HTTPS autorizados.');const origin=u.origin;if(records.length>=100&&!records.some(x=>x.origin===origin&&x.username===username))throw Error('Límite de 100 credenciales.');const previous=records;records=records.filter(x=>!(x.origin===origin&&x.username===username));records.push({id:crypto.randomUUID(),origin,username,password});try{persist();}catch(e){records=previous;throw e;}}
+ function remove(id){if(!records)throw Error('Desbloquea la bóveda.');const previous=records;records=records.filter(x=>x.id!==id);try{persist();}catch(e){records=previous;throw e;}}
+ function copy(id){const item=records?.find(x=>x.id===id);if(!item)throw Error('Credencial no disponible.');clearCopy();copied=item.password;clipboard.writeText(copied);clearTimer=setTimeout(clearCopy,30000);}
+ function erase(){lock();fs.rmSync(file(),{force:true});}
+ return {state,unlock,lock,add,remove,copy,erase};
+}
+module.exports={createVault};
