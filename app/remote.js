@@ -3,6 +3,7 @@ const {validate}=require('./policy');
 const URL='https://ejljjmzdbwaczhauuktt.supabase.co';
 const KEY='sb_publishable_fBOvwDX4m2Sdw08iXGVsQQ_XexdYY5l';
 const POLICY='https://raw.githubusercontent.com/itschanell05-code/Chanel-Browser/main/config/policy.json';
+function createRemote(){
 let auth=null, authorized=false, generation=0, transport=(url,options)=>fetch(url,options), revision=0, running=null, timer=null, notify=()=>{}, apply=()=>{};
 function envelope(x){if(!x||!Number.isSafeInteger(x.revision)||x.revision<1)throw Error('Revisión inválida');return {revision:x.revision,config:validate(x.config)};}
 function setTransport(fn){if(typeof fn==='function')transport=fn;}
@@ -18,4 +19,6 @@ async function read(){if(running)return running;running=(async()=>{try{const r=a
 function start(onPolicy,onStatus,initialRevision=0){apply=onPolicy;notify=onStatus;revision=initialRevision;read();timer=setInterval(read,60000+Math.floor(Math.random()*15000));return read;}
 function stop(){clearInterval(timer);}
 async function write(config,expected){if(!Number.isSafeInteger(expected)||expected<1)throw Error('Primero sincroniza la política de GitHub.');if(!authorized)throw Error('Inicia sesión.');const t=await check();const p=envelope(await req('/functions/v1/browser-publish',{method:'POST',token:t,body:{config:validate(config),revision:expected}}));accept(p);notify('Política GitHub · revisión '+revision);return p;}
-module.exports={start,stop,read,login,logout,write,isAdmin:()=>authorized,envelope,setTransport,probe};
+return {start,stop,read,login,logout,write,isAdmin:()=>authorized,envelope,setTransport,probe,accept};
+}
+module.exports={...createRemote(),createRemote};
