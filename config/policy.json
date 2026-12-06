@@ -1,5 +1,5 @@
 {
-  "revision": 2,
+  "revision": 3,
   "config": {
     "domains": [
       "cc.exprescredito.com",
@@ -26,9 +26,7 @@
       "consultas.curp.gob.mx",
       "www.curp.gob.mx",
       "curp.gob.mx",
-      "www.renapo.gob.mx",
-      "www.youtube.com",
-      "youtube.com"
+      "www.renapo.gob.mx"
     ],
     "screenshots": true,
     "downloads": true,
