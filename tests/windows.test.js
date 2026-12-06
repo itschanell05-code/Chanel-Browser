@@ -11,7 +11,7 @@ class Window extends EventEmitter{
  static getFocusedWindow(){return focused;}isDestroyed(){return this.dead;}isMinimized(){return false;}restore(){}show(){}focus(){focused=this;}setTitle(t){this.title=t;}getContentSize(){return [1380,850];}loadFile(){return Promise.resolve();}close(){this.emit('close');this.dead=true;this.emit('closed');}
 }
 class View{constructor(options){this.webContents=new Contents(options.webPreferences);}setBackgroundColor(){}setBounds(){}setVisible(){}}
-const app=Object.assign(new EventEmitter(),{getPath:()=>root,setPath(){},setName(){},requestSingleInstanceLock:()=>true,disableHardwareAcceleration(){},commandLine:{appendSwitch(){}},enableSandbox(){},whenReady:()=>Promise.resolve(),isReady:()=>true,getVersion:()=> '0.4.3',isPackaged:true,quit(){},exit(){process.exitCode=1;}});
+const paths=new Map();const app=Object.assign(new EventEmitter(),{getPath:key=>paths.get(key)||root,setPath(key,value){paths.set(key,value);},setName(){},requestSingleInstanceLock:()=>true,disableHardwareAcceleration(){},commandLine:{appendSwitch(){}},enableSandbox(){},whenReady:()=>Promise.resolve(),isReady:()=>true,getVersion:()=> '0.4.3',isPackaged:true,quit(){},exit(){process.exitCode=1;}});
 const session={fromPartition(id){if(!partitions.has(id)){const s=Object.assign(new EventEmitter(),{id,setPermissionCheckHandler(){},setPermissionRequestHandler(){},webRequest:{onBeforeRequest(fn){this.guard=fn;}},clearStorageData:async()=>{},clearCache:async()=>{}});partitions.set(id,s);}return partitions.get(id);}};
 const safeStorage={isEncryptionAvailable:()=>true,getSelectedStorageBackend:()=> 'test',encryptString:x=>Buffer.from(x),decryptString:b=>b.toString()};
 let clip='';const clipboard={readText:()=>clip,writeText:v=>clip=v,clear:()=>clip=''};
