@@ -7,5 +7,22 @@ const defaultConfig={domains:initial.map(parseRule),screenshots:true,downloads:t
 function validate(x){if(!x||!Array.isArray(x.domains)||x.domains.length>300||x.domains.some(d=>!parseRule(d)))throw Error('Lista de dominios inválida.');return {domains:[...new Set(x.domains.map(parseRule))],screenshots:x.screenshots===true,downloads:x.downloads===true,media:x.media===true};}
 function apply(x){config=validate(x);return config;}
 function allowed(raw){try{const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.port)return false;return config.domains.some(d=>{const i=d.indexOf('/');if(i<0)return u.hostname===d;const p=d.slice(i);return u.hostname===d.slice(0,i)&&(u.pathname===p.slice(0,-1)||u.pathname.startsWith(p));});}catch{return false;}}
-function allowedFrame(raw){if(allowed(raw))return true;try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['www.google.com','www.recaptcha.net','recaptcha.google.com'].includes(u.hostname)&&u.pathname.startsWith('/recaptcha/');}catch{return false;}}
-module.exports={sites,allowed,allowedFrame,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
+// Additional Google resources are frame-only, scoped to an already authorized Google page.
+const googleRoots=new Set(['mail.google.com','chat.google.com','meet.google.com','accounts.google.com','account.google.com','myaccount.google.com','ogs.google.com']);
+function secureURL(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port?u:null;}catch{return null;}}
+function googleContext(raw){const u=secureURL(raw);return !!u&&googleRoots.has(u.hostname)&&allowed(raw);}
+function allowedFrame(raw,topURL){
+  if(allowed(raw))return true;
+  if((raw==='about:blank'||raw==='about:srcdoc')&&allowed(topURL))return true;
+  const u=secureURL(raw);if(!u)return false;
+  if(['www.google.com','www.recaptcha.net','recaptcha.google.com'].includes(u.hostname)&&u.pathname.startsWith('/recaptcha/'))return true;
+  if(!googleContext(topURL))return false;
+  const h=u.hostname;
+  if(['ogs.google.com','mail-attachment.google.com','chat.googleusercontent.com','drive.usercontent.google.com','ssl.gstatic.com','www.gstatic.com','contacts.google.com','oauthaccountmanager.googleapis.com'].includes(h))return true;
+  if(/^(?:lh[0-9]|ci[0-9]|mail-attachment|[a-z0-9-]+-googleusercontent)\.googleusercontent\.com$/.test(h))return true;
+  if(/^(?:[a-z0-9-]+\.)?clients[0-9]?\.google\.com$/.test(h))return true;
+  if(h==='www.google.com'&&/^\/(?:accounts|recaptcha|signin|a)\//.test(u.pathname))return true;
+  if(h==='drive.google.com'&&/^\/(?:file\/d\/[^/]+\/preview|uc)\/?$/.test(u.pathname))return true;
+  return false;
+}
+module.exports={sites,allowed,allowedFrame,googleContext,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
