@@ -1,22 +1,16 @@
 (() => {
   'use strict';
   if(!['cc.exprescredito.com','cc.rapikredito.com','cc.cashimax.com'].includes(location.hostname)||location.protocol!=='https:'||location.port||window.top!==window)return;
-  if(window.ChanelNoticePage)return;
+  if(window.ChanelNoticePage){document.dispatchEvent(new CustomEvent('chanel-notice-ready',{detail:''}));return;}
   let alive=true,bellPending=false,noticeInstance=null,noticeEpoch=0,noticeRoute='';
-  let statusTimer=0;
   const emit=(name,value)=>document.dispatchEvent(new CustomEvent('chanel-notice-'+name,{detail:String(value??'')}));
   const noticeBell=message=>{emit('status',message);};
   function isWorkbench(){return /^\/workbench(?:\/|$)/.test(location.pathname);}
-  const bell=null;
   const noticeModules=Object.freeze({bootstrap:'/js/bootstrap-TargmOM7.js',vue:'/jse/index-index-PG-fiLF6.js',modal:'/js/notices-modal.vue_vue_type_script_setup_true_lang-BFdAd64c.js'});
   const noticeDataModules=Object.freeze({list:'/js/list-DbNCe_cg.js',dict:'/js/dictHook-8WcqTP4Z.js'});
   function disposeNotice(instance){if(!instance)return;try{instance.api?.close?.();}catch{}try{instance.render(null,instance.host);}catch{}instance.host?.remove();}
   function clearBellIntent(){noticeEpoch++;bellPending=false;disposeNotice(noticeInstance);noticeInstance=null;noticeRoute='';}
   function currentNoticeRoute(){return location.pathname+location.search;}
-  function noticeBuildAvailable(){
-    const loaded=new Set(performance.getEntriesByType('resource').map(r=>{try{const u=new URL(r.name);return u.origin===location.origin?u.pathname:'';}catch{return '';}}));
-    return Object.values(noticeModules).every(p=>loaded.has(p));
-  }
   const loadNoticeModule=path=>import(new URL(path,location.origin).href);
   async function openIndependentNotice(){
     if(bellPending)return;
@@ -43,7 +37,7 @@
   }
   // Read only the notification list through the portal's original client, never credentials
   // or customer details in logs/storage. This is limited to the focused workbench.
-  let voiceReader=null,voiceReaderPromise=null,voiceTimer=0,voiceBusy=false,voiceGeneration=0,voiceBaseline=null,voiceSeen=new Set(),voiceWatermark=0,portalCount='',audioContext=null,lastVoiceQuery=0,lastNativeCount='',voiceEnabled=true;
+  let voiceReader=null,voiceReaderPromise=null,voiceTimer=0,voiceBusy=false,voiceGeneration=0,voiceBaseline=null,voiceSeen=new Set(),voiceWatermark=0,portalCount='',audioContext=null,lastVoiceQuery=0,lastNativeCount='',voiceEnabled=true,initialAttempts=0,initialTimer=0;
   function normalizeStatus(value){return typeof value==='string'?value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase():'';}
   function phraseForStatus(value){
     const status=normalizeStatus(value);
@@ -90,7 +84,6 @@
     noticeBell(phrase);
     emit('ring',phrase);
   }
-  function loadedPath(path){return performance.getEntriesByType('resource').some(r=>{try{const u=new URL(r.name);return u.origin===location.origin&&u.pathname===path;}catch{return false;}});}
   async function getVoiceReader(){
     if(voiceReader&&voiceReader.app===document.querySelector('#app')?.__vue_app__)return voiceReader;
     if(voiceReader)resetVoiceBaseline();
@@ -118,6 +111,8 @@
   function resetVoiceBaseline(){voiceGeneration++;voiceBaseline=null;voiceSeen.clear();voiceWatermark=0;portalCount='';if(voiceReader){try{voiceReader.render(null,voiceReader.host);}catch{}voiceReader.host.remove();voiceReader=null;}}
   async function refreshNoticeVoice(){
     if(!alive||voiceBusy||document.hidden||!document.hasFocus()||!isWorkbench()||Date.now()-lastVoiceQuery<10000)return;
+    if(!document.querySelector('#app')?.__vue_app__?._context){if(initialAttempts++<15&&!initialTimer)initialTimer=setTimeout(()=>{initialTimer=0;refreshNoticeVoice();},1000);return;}
+    initialAttempts=0;
     voiceBusy=true;lastVoiceQuery=Date.now();const generation=voiceGeneration;
     try{
       const reader=await getVoiceReader();if(!reader||generation!==voiceGeneration||!alive||!document.hasFocus())return;
@@ -137,7 +132,7 @@
     voiceTimer=setInterval(refreshNoticeVoice,60000+Math.floor(Math.random()*15001));
     refreshNoticeVoice();
   }
-  function stopNoticeVoice(){clearInterval(voiceTimer);resetVoiceBaseline();document.removeEventListener('pointerdown',unlockNoticeAudio);window.removeEventListener('focus',voiceFocus);window.removeEventListener('blur',voiceFocus);document.removeEventListener('visibilitychange',voiceFocus);try{audioContext?.close?.().catch(()=>{});}catch{}}
+  function stopNoticeVoice(){clearInterval(voiceTimer);clearTimeout(initialTimer);resetVoiceBaseline();document.removeEventListener('pointerdown',unlockNoticeAudio);window.removeEventListener('focus',voiceFocus);window.removeEventListener('blur',voiceFocus);document.removeEventListener('visibilitychange',voiceFocus);try{audioContext?.close?.().catch(()=>{});}catch{}}
 
 
   function onOpen(){if(isWorkbench())openIndependentNotice();}
@@ -146,7 +141,7 @@
   function onRequestCount(){emit('count',portalCount);if(Date.now()-lastVoiceQuery>=15000)refreshNoticeVoice();}
   const events=[['open',onOpen],['close',onClose],['mute',onMute],['request-count',onRequestCount]];
   for(const [name,fn] of events)document.addEventListener('chanel-notice-'+name,fn);
-  const routeTimer=setInterval(()=>{if(noticeRoute&&noticeRoute!==currentNoticeRoute())clearBellIntent();if(!isWorkbench()&&voiceReader)resetVoiceBaseline();},1500);
+  const routeTimer=setInterval(()=>{if(noticeRoute&&noticeRoute!==currentNoticeRoute())clearBellIntent();if(!isWorkbench()&&voiceReader){resetVoiceBaseline();emit('count','');}},1500);
   window.ChanelNoticePage={destroy(){if(!alive)return;alive=false;clearInterval(routeTimer);stopNoticeVoice();clearBellIntent();for(const [name,fn] of events)document.removeEventListener('chanel-notice-'+name,fn);delete window.ChanelNoticePage;}};
   startNoticeVoice();
   emit('ready','');
