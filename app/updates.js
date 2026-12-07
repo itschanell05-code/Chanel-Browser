@@ -29,7 +29,7 @@ function createUpdates({app,updater,onChange,confirm,save,readVersion=null,inter
  }catch(e){
   failures++;nextPoll=Date.now()+Math.max(e?.retryAfter||0,Math.min(900000,interval*Math.pow(2,Math.min(failures,5))));
   // A slow fallback preserves update discovery if the version file is unavailable.
-  if(!lastAttempt||Date.now()-lastAttempt>=1800000)await check();
+  if(failures>=3&&!e?.retryAfter&&(!lastAttempt||Date.now()-lastAttempt>=1800000))await check();
   else if(state.phase!=='available')set({message:'No se pudo comprobar la versión. Se reintentará automáticamente.'});
  }finally{polling=false;}
 }
