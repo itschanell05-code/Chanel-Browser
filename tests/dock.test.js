@@ -1,0 +1,24 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'../app/functions/dock.js'),'utf8');
+const start=src.indexOf('const notificationSelector='),end=src.indexOf("const style=document.createElement('style');",start);
+assert.ok(start>=0&&end>start);
+const data=new Map();let sources=[],modes=[],clicks=0,modeClicks=0,navigations=0;
+const loc={pathname:'/workbench',search:'',href:'https://cc.exprescredito.com/workbench',assign(url){navigations++;const u=new URL(url);this.href=url;this.pathname=u.pathname;this.search=u.search;}};
+function node(label,count,click){const attrs=new Map([['aria-label',label]]);return {isConnected:true,disabled:false,getAttribute:k=>attrs.get(k)??null,setAttribute:(k,v)=>attrs.set(k,v),querySelector:s=>s==='.el-badge__content'?{textContent:count}:null,getClientRects:()=>[{}],closest:()=>null,style:{setProperty(){}},click};}
+const ctx={URL,URLSearchParams,Date,location:loc,document:{querySelectorAll:s=>s.includes('Notificaciones')?sources:modes},sessionStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},getComputedStyle:()=>({visibility:'visible'}),rect:()=>({left:20,top:30}),mark(){},schedule(){},setTimeout:()=>123,clearTimeout(){},console};
+vm.createContext(ctx);
+vm.runInContext("let bell={setAttribute(){},getAttribute(){return ''}},bellBadge={textContent:'',hidden:true},bellStatus={hidden:true},bellTimer=0,bellDeadline=0,bellPending=false,bellNoticeTimer=0,alive=true,notificationSources=new Map();"+src.slice(start,end)+";globalThis.test={isList,modeKind,goMode,openNotifications,waitForBell,updateBell,liveNotification,clearBellIntent,badge:bellBadge};",ctx);
+const t=ctx.test;
+assert.equal(t.isList(),false);
+modes=[node('Modo normal','',()=>{}),node('Modo lista','',()=>{modeClicks++;loc.search='?mode=list';loc.href+='?mode=list';})];
+t.openNotifications();assert.equal(modeClicks,1);assert.equal(clicks,0);
+sources=[node('Notificaciones','99+',()=>clicks++)];
+t.updateBell();assert.equal(t.badge.textContent,'99+');assert.equal(t.badge.hidden,false);
+t.waitForBell();assert.equal(clicks,1);t.waitForBell();assert.equal(clicks,1);
+t.openNotifications();assert.equal(clicks,2);
+sources=[];modes=[];loc.search='';loc.href='https://cc.exprescredito.com/workbench';t.updateBell();assert.equal(t.badge.hidden,true);
+t.openNotifications();assert.equal(navigations,1);assert.equal(t.isList(),true);sources=[node('Notificaciones','5',()=>clicks++)];t.waitForBell();assert.equal(clicks,3);
+sources.push(node('Notificaciones','6',()=>clicks++));assert.equal(t.liveNotification(),null);
+assert.ok(src.includes("bell.classList.add('cd3-bell')"));assert.ok(src.includes("group.append(bell,sep())"));
+console.log('Dock: notificaciones reales, cambio de vista por clic, iconos y ausencia de clics duplicados OK (DOM simulado)');
