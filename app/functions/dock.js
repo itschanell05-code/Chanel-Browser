@@ -112,7 +112,7 @@
       const render=B['b
   // Read only the notification list through the portal's original client, never credentials
   // or customer details in logs/storage. This is limited to the focused workbench.
-  let voiceReader=null,voiceReaderPromise=null,voiceTimer=0,voiceBusy=false,voiceGeneration=0,voiceBaseline=null,voiceSeen=new Set(),voiceWatermark=0,portalCount='',audioContext=null;
+  let voiceReader=null,voiceReaderPromise=null,voiceTimer=0,voiceBusy=false,voiceGeneration=0,voiceBaseline=null,voiceSeen=new Set(),voiceWatermark=0,portalCount='',audioContext=null,lastVoiceQuery=0,lastNativeCount='',voiceEnabled=true;
   function normalizeStatus(value){return typeof value==='string'?value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase():'';}
   function phraseForStatus(value){
     const status=normalizeStatus(value);
@@ -153,7 +153,7 @@
   }
   function unlockNoticeAudio(){if(!alive)return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){audioContext??=new Audio();if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});}}catch{}}
   function playNoticeVoice(phrase){
-    if(!alive||document.hidden||!document.hasFocus())return;
+    if(!alive||!voiceEnabled||document.hidden||!document.hasFocus())return;
     try{if(audioContext?.state==='running'){const t=audioContext.currentTime;for(const [i,hz] of [660,880].entries()){const o=audioContext.createOscillator(),g=audioContext.createGain(),at=t+i*.12;o.type='sine';o.frequency.value=hz;g.gain.setValueAtTime(.001,at);g.gain.exponentialRampToValueAtTime(.12,at+.025);g.gain.exponentialRampToValueAtTime(.001,at+.17);o.connect(g);g.connect(audioContext.destination);o.start(at);o.stop(at+.18);}}}catch{}
     try{const synth=window.speechSynthesis,voice=synth?.getVoices().find(v=>v.localService&&/^es[-_]/i.test(v.lang));if(voice){const u=new SpeechSynthesisUtterance(phrase);u.voice=voice;u.lang=voice.lang;u.rate=1;u.volume=.9;synth.speak(u);}}catch{}
     noticeBell(phrase);
@@ -161,7 +161,8 @@
   }
   function loadedPath(path){return performance.getEntriesByType('resource').some(r=>{try{const u=new URL(r.name);return u.origin===location.origin&&u.pathname===path;}catch{return false;}});}
   async function getVoiceReader(){
-    if(voiceReader)return voiceReader;
+    if(voiceReader&&voiceReader.app===document.querySelector('#app')?.__vue_app__)return voiceReader;
+    if(voiceReader)resetVoiceBaseline();
     if(voiceReaderPromise)return voiceReaderPromise;
     const app=document.querySelector('#app')?.__vue_app__;
     if(!app?._context||!noticeBuildAvailable()||!Object.values(noticeDataModules).every(loadedPath))return null;
@@ -175,6 +176,7 @@
     for(const b of natives){if(!notificationSources.has(b)){notificationSources.set(b,[b.getAttribute('tabindex'),b.getAttribute('aria-hidden')]);b.setAttribute('tabindex','-1');b.setAttribute('aria-hidden','true');}mark(b,'cd3-notification-source');}for(const [b] of notificationSources)if(!b.isConnected)notificationSources.delete(b);
     const source=liveNotification();
     const count=source?source.querySelector('.el-badge__content')?.textContent?.trim()||'':portalCount;
+    if(source&&count!==lastNativeCount){const hadCount=!!lastNativeCount;lastNativeCount=count;if(hadCount&&Date.now()-lastVoiceQuery>=10000)refreshNoticeVoice();}
     const valid=/^\d{1,4}\+?$/.test(count)&&count!=='0';
     if(bellBadge.textContent!==(valid?count:''))bellBadge.textContent=valid?count:'';
     bellBadge.hidden=!valid;
@@ -348,7 +350,7 @@
       for(const item of items){const label=$('.vben-menu-item__content span',item)?.textContent.trim()||item.textContent.trim()||'Cobros';group.append(button(label,icon(item),()=>{if(item.isConnected)($('.vben-menu-tooltip__trigger',item)||item).click()},item.classList.contains('is-active')))}if(!items.length&&isWorkbench())group.append(button('Área de trabajo de cobros',glyph('work'),()=>goMode('grid'),true));
       if(isWorkbench()){group.append(sep());for(const kind of ['grid','list']){const active=kind==='list'?isList():!isList();const b=button(kind==='list'?'Modo lista':'Modo normal',glyph(kind),()=>{clearBellIntent();goMode(kind);},active);b.setAttribute('aria-pressed',String(active));group.append(b);}}else for(const [i,m] of modes.entries()){const active=m.classList.contains('is-active');const b=button(m.getAttribute('aria-label')||'Cambiar vista',glyph(modeKind(m,i,modes.length)||'grid'),()=>{if(m.isConnected&&!m.disabled)m.click()},active,m.disabled);b.setAttribute('aria-pressed',String(active));group.append(b)}
       if(group.childElementCount)group.append(sep());
-      if(!bell){bell=button('Notificaciones',glyph('bell'),openNotifications);bell.classList.add('cd3-bell');bellBadge=document.createElement('span');bellBadge.className='cd3-bell-badge';bellBadge.hidden=true;bellBadge.setAttribute('aria-hidden','true');bellStatus=document.createElement('span');bellStatus.className='cd3-bell-status';bellStatus.hidden=true;bellStatus.setAttribute('role','status');bell.append(bellBadge,bellStatus);}
+      if(!bell){bell=button('Notificaciones',glyph('bell'),openNotifications);bell.classList.add('cd3-bell');bell.title='Notificaciones · clic derecho: activar o silenciar voz';bell.oncontextmenu=e=>{e.preventDefault();voiceEnabled=!voiceEnabled;noticeBell(voiceEnabled?'Sonido activado':'Sonido desactivado');};bellBadge=document.createElement('span');bellBadge.className='cd3-bell-badge';bellBadge.hidden=true;bellBadge.setAttribute('aria-hidden','true');bellStatus=document.createElement('span');bellStatus.className='cd3-bell-status';bellStatus.hidden=true;bellStatus.setAttribute('role','status');bell.append(bellBadge,bellStatus);}
       group.append(bell,sep());
     }
     if(noticeRoute&&noticeRoute!==currentNoticeRoute())clearBellIntent();
@@ -1033,7 +1035,7 @@
   function resetVoiceBaseline(){voiceGeneration++;voiceBaseline=null;voiceSeen.clear();voiceWatermark=0;portalCount='';if(voiceReader){try{voiceReader.render(null,voiceReader.host);}catch{}voiceReader.host.remove();voiceReader=null;}}
   async function refreshNoticeVoice(){
     if(!alive||voiceBusy||document.hidden||!document.hasFocus()||!isWorkbench())return;
-    voiceBusy=true;const generation=voiceGeneration;
+    voiceBusy=true;lastVoiceQuery=Date.now();const generation=voiceGeneration;
     try{
       const reader=await getVoiceReader();if(!reader||generation!==voiceGeneration||!alive||!document.hasFocus())return;
       const response=await reader.query();if(!alive||generation!==voiceGeneration||document.hidden||!document.hasFocus()||!isWorkbench())return;
