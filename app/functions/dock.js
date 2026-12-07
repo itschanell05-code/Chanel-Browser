@@ -91,7 +91,7 @@
   function sendNotice(name){document.dispatchEvent(new Event('chanel-notice-'+name));}
   function clearBellIntent(){bellPending=false;noticeRoute='';sendNotice('close');}
   function currentNoticeRoute(){return location.pathname+location.search;}
-  function onNoticeReady(){noticeReady=true;sendNotice('request-count');}
+  function onNoticeReady(){noticeReady=true;sendNotice('request-count');if(bellPending){bellPending=false;if(isWorkbench()&&noticeRoute===currentNoticeRoute())sendNotice('open');}}
   function onNoticeCount(e){const value=typeof e.detail==='string'?e.detail:'';portalCount=/^\d{1,4}\+?$/.test(value)?value:'';updateBell();}
   function onNoticeStatus(e){const value=e.detail;const allowed=['','Abriendo notificaciones…','El portal aún está cargando. Intenta nuevamente.','No se pudo abrir Notificaciones.','Sonido activado','Sonido desactivado','Pago Recibido','Recuerda tu compromiso de pago'];if(allowed.includes(value))noticeBell(value);}
   function onNoticeRing(e){if(!['Pago Recibido','Recuerda tu compromiso de pago'].includes(e.detail)||!bell)return;bell.classList.remove('cd3-bell-ring');requestAnimationFrame(()=>{if(alive)bell?.classList.add('cd3-bell-ring');});}
@@ -124,7 +124,7 @@
     if(!isWorkbench()){noticeBell('Abre el área de trabajo para consultar notificaciones.');return;}
     const native=liveNotification();
     if(native){activateBellSource(native);return;}
-    noticeRoute=currentNoticeRoute();sendNotice('open');if(!noticeReady)noticeBell('Cargando notificaciones…');
+    noticeRoute=currentNoticeRoute();if(!noticeReady){bellPending=true;noticeBell('Cargando notificaciones…');setTimeout(()=>{if(alive&&bellPending&&!noticeReady){bellPending=false;noticeBell('No se pudo abrir Notificaciones.');}},5000);return;}sendNotice('open');
   }
   const style=document.createElement('style');
   style.id='chanel-dock-v3-style';
