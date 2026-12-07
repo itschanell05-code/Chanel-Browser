@@ -3,7 +3,7 @@
   "productName": "Chanel Browser",
   "version": "0.4.11",
   "private": true,
-  "description": "Navegador corporativo de prueba",
+  "description": "Navegador corporativo Chanel Browser",
   "author": "Chanel Browser",
   "main": "app/main.js",
   "scripts": {
