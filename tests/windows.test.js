@@ -16,7 +16,7 @@ const session={fromPartition(id){if(!partitions.has(id)){const s=Object.assign(n
 const safeStorage={isEncryptionAvailable:()=>true,getSelectedStorageBackend:()=> 'test',encryptString:x=>Buffer.from(x),decryptString:b=>b.toString()};
 let clip='';const clipboard={readText:()=>clip,writeText:v=>clip=v,clear:()=>clip=''};
 updater.checkForUpdates=async()=>updater.emit('update-available',{version:'0.4.4'});updater.downloadUpdate=async()=>updater.emit('update-downloaded',{version:'0.4.4'});updater.quitAndInstall=(...args)=>{installArgs=args;};
-const {defaultConfig}=require('../app/policy');let reads=0;global.fetch=async()=>{reads++;return {ok:true,json:async()=>({revision:1,config:defaultConfig})};};
+const {defaultConfig}=require('../app/policy');let reads=0;global.fetch=async(url)=>{if(String(url).includes('release-version.json'))return {ok:true,text:async()=>JSON.stringify({schema:1,version:'0.4.4'})};reads++;return {ok:true,json:async()=>({revision:1,config:defaultConfig})};};
 Module._load=function(id,...args){if(id==='electron')return {app,BrowserWindow:Window,WebContentsView:View,Menu:{setApplicationMenu(){}},ipcMain,session,dialog:{showErrorBox(_t,m){console.error(m);},showMessageBoxSync(){return 1;}},net:{fetch:global.fetch},safeStorage,clipboard};if(id==='electron-updater')return {autoUpdater:updater};return oldLoad.call(this,id,...args);};
 const send=(w,cmd,value)=>ipcMain.emit('ne:command',{sender:w.webContents,senderFrame:w.webContents.mainFrame},cmd,value);
 const wait=()=>new Promise(resolve=>setImmediate(resolve));
