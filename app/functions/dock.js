@@ -10,7 +10,7 @@
   const css = e => getComputedStyle(e);
   const num = v => parseFloat(v) || 0;
   const classes = new Map(), layout = new Map(), attributes = new Map(), notificationSources=new Map();
-  let header, group, toggle, bell, bellBadge, bellStatus, bellPending=false, bellNoticeTimer=0, noticeInstance=null, noticeEpoch=0, noticeRoute='', frame=0, observer, signature=[], alive=true;
+  let header, group, toggle, bell, bellBadge, bellStatus, bellPending=false, bellNoticeTimer=0, noticeRoute='', portalCount='', noticeReady=false, frame=0, observer, signature=[], alive=true;
   let sidebarWidth=0, headerHeight=50, minimized=false, pink=false;
   let layoutKey=[], needsLayout=true,lastRoute=location.pathname+location.search;
   // Maximización NATIVA de contenido Vben (no pantalla completa del navegador).
@@ -54,8 +54,6 @@
   function startMax(){autoMax=true;attempts=0;clearInterval(maxPoll);maxPoll=setInterval(()=>{if(document.hidden)return;const route=location.pathname+location.search;if(route!==lastRoute){lastRoute=route;schedule();}checkMax();},1500);checkMax()}
 
   const notificationSelector='button[data-tracking-name="Notificaciones"]';
-  const noticeModules=Object.freeze({bootstrap:'/js/bootstrap-TargmOM7.js',vue:'/jse/index-index-PG-fiLF6.js',modal:'/js/notices-modal.vue_vue_type_script_setup_true_lang-BFdAd64c.js'});
-  const noticeDataModules=Object.freeze({list:'/js/list-DbNCe_cg.js',dict:'/js/dictHook-8WcqTP4Z.js'});
   const svgPaths={
     brand:'M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Zm0 0v18M4 7.5l8 4.5 8-4.5',
     work:'M3 14v-3a9 9 0 0 1 18 0v3M3 13h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H4a1 1 0 0 1-1-1v-5Zm18 0h-2a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h1a1 1 0 0 0 1-1v-5ZM19 19c0 2-3 2-6 2',
@@ -90,142 +88,23 @@
     return live.length===1?live[0]:null;
   }
   function noticeBell(message){if(!bellStatus)return;clearTimeout(bellNoticeTimer);bellStatus.textContent=message;bellStatus.hidden=!message;if(message)bellNoticeTimer=setTimeout(()=>{if(bellStatus)bellStatus.hidden=true;},3500);}
-  function disposeNotice(instance){if(!instance)return;try{instance.api?.close?.();}catch{}try{instance.render(null,instance.host);}catch{}instance.host?.remove();}
-  function clearBellIntent(){noticeEpoch++;bellPending=false;disposeNotice(noticeInstance);noticeInstance=null;noticeRoute='';}
+  function sendNotice(name){document.dispatchEvent(new Event('chanel-notice-'+name));}
+  function clearBellIntent(){bellPending=false;noticeRoute='';sendNotice('close');}
   function currentNoticeRoute(){return location.pathname+location.search;}
-  function noticeBuildAvailable(){
-    const loaded=new Set(performance.getEntriesByType('resource').map(r=>{try{const u=new URL(r.name);return u.origin===location.origin?u.pathname:'';}catch{return '';}}));
-    return Object.values(noticeModules).every(p=>loaded.has(p));
-  }
-  const loadNoticeModule=url=>import(url);
-  async function openIndependentNotice(){
-    if(bellPending)return;
-    const original=document.querySelector('#app')?.__vue_app__;
-    if(!original?._context||!noticeBuildAvailable()){noticeBell('Notificaciones no disponibles en esta versión del portal.');return;}
-    if(noticeInstance&&noticeInstance.original===original&&noticeRoute===currentNoticeRoute()){noticeInstance.api.open();return;}
-    clearBellIntent();
-    const epoch=noticeEpoch,route=currentNoticeRoute();bellPending=true;noticeBell('Abriendo notificaciones…');
-    let instance=null;
-    try{
-      const [B,V,N]=await Promise.all([loadNoticeModule(noticeModules.bootstrap),loadNoticeModule(noticeModules.vue),loadNoticeModule(noticeModules.modal)]);
-      if(!alive||epoch!==noticeEpoch||route!==currentNoticeRoute()||document.querySelector('#app')?.__vue_app__!==original)return;
-      const render=B["b$"],createVNode=V.l;
-      if(typeof render!=='function'||typeof createVNode!=='function'||typeof B.u!=='function'||N._?.__name!=='notices-modal')throw Error('Versión incompatible');
-      const host=document.createElement('div');host.id='chanel-dock-notifications-host';document.body.appendChild(host);
-      instance={host,render,api:null,original};
-      const Wrapper={name:'ChanelDockNotifications',setup(){const [Modal,controller]=B.u({connectedComponent:N._});instance.api=controller;return ()=>createVNode(Modal);}};
-      const vnode=createVNode(Wrapper);if(!vnode?.__v_isVNode)throw Error('Componente incompatible');vnode.appContext=original._context;
-      render(vnode,host);
-      if(typeof instance.api?.open!=='function')throw Error('Controlador no disponible');
-      noticeInstance=instance;noticeRoute=route;instance.api.open();noticeBell('');
-    }catch{disposeNotice(instance);if(noticeInstance===instance)noticeInstance=null;noticeBell('No se pudo abrir Notificaciones.');}
-    finally{if(epoch===noticeEpoch)bellPending=false;}
-  }
-  // Read only the notification list through the portal's original client, never credentials
-  // or customer details in logs/storage. This is limited to the focused workbench.
-  let voiceReader=null,voiceReaderPromise=null,voiceTimer=0,voiceBusy=false,voiceGeneration=0,voiceBaseline=null,voiceSeen=new Set(),voiceWatermark=0,portalCount='',audioContext=null,lastVoiceQuery=0,lastNativeCount='',voiceEnabled=true;
-  function normalizeStatus(value){return typeof value==='string'?value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase():'';}
-  function phraseForStatus(value){
-    const status=normalizeStatus(value);
-    if(status==='cobranza exitosa'||status==='pendiente de cobranza')return 'Pago Recibido';
-    if(status==='compromiso de pago')return 'Recuerda tu compromiso de pago';
-    return '';
-  }
-  function actualRows(response){
-    const values=[response,response?.data,response?.result,response?.data?.data,response?.data?.result];
-    for(const v of values){
-      if(!v||typeof v!=='object')continue;
-      const list=Array.isArray(v)?v:[v.records,v.rows,v.list,v.items,v.data].find(Array.isArray);
-      if(!list||!list.every(r=>r&&typeof r==='object'&&'noticeTime' in r&&'status' in r))continue;
-      const total=[v.total,v.totalCount,v.totalElements,v.page?.total].find(x=>Number.isSafeInteger(x)&&x>=list.length);
-      return {rows:list,total};
-    }
-    return null;
-  }
-  function noticeMeta(row,translate){
-    const time=typeof row.noticeTime==='number'?(row.noticeTime<1e12?row.noticeTime*1000:row.noticeTime):Date.parse(row.noticeTime);
-    const id=row.noticeId??row.id??row.loanId;
-    if(id==null||!Number.isFinite(time)||time<=0)return null;
-    // Keep a short-lived in-memory key only. No names, phone numbers or balances.
-    const identity=JSON.stringify([String(id),time,row.type??null,row.status]);
-    let hash=2166136261;for(let i=0;i<identity.length;i++){hash^=identity.charCodeAt(i);hash=Math.imul(hash,16777619);}
-    let label=row.statusDesc;
-    if(!phraseForStatus(label)){try{label=translate(row.status);}catch{label='';}}
-    if(!phraseForStatus(label))label=row.status;
-    return {key:String(hash>>>0),time,phrase:phraseForStatus(label)};
-  }
-  function collectNewNotices(rows,translate){
-    const incoming=rows.map(r=>noticeMeta(r,translate)).filter(Boolean).sort((a,b)=>a.time-b.time);
-    if(voiceBaseline===null){voiceBaseline=true;for(const n of incoming){voiceSeen.add(n.key);voiceWatermark=Math.max(voiceWatermark,n.time);}return [];}
-    const watermark=voiceWatermark,phrases=[];
-    for(const n of incoming){if(n.time>=watermark&&!voiceSeen.has(n.key)&&n.phrase)phrases.push(n.phrase);voiceSeen.add(n.key);voiceWatermark=Math.max(voiceWatermark,n.time);}
-    while(voiceSeen.size>500)voiceSeen.delete(voiceSeen.values().next().value);
-    return [...new Set(phrases)];
-  }
-  function unlockNoticeAudio(){if(!alive)return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){audioContext??=new Audio();if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});}}catch{}}
-  function playNoticeVoice(phrase){
-    if(!alive||!voiceEnabled||document.hidden||!document.hasFocus())return;
-    try{if(audioContext?.state==='running'){const t=audioContext.currentTime;for(const [i,hz] of [660,880].entries()){const o=audioContext.createOscillator(),g=audioContext.createGain(),at=t+i*.12;o.type='sine';o.frequency.value=hz;g.gain.setValueAtTime(.001,at);g.gain.exponentialRampToValueAtTime(.12,at+.025);g.gain.exponentialRampToValueAtTime(.001,at+.17);o.connect(g);g.connect(audioContext.destination);o.start(at);o.stop(at+.18);}}}catch{}
-    try{const synth=window.speechSynthesis,voice=synth?.getVoices().find(v=>v.localService&&/^es[-_]/i.test(v.lang));if(voice){const u=new SpeechSynthesisUtterance(phrase);u.voice=voice;u.lang=voice.lang;u.rate=1;u.volume=.9;synth.speak(u);}}catch{}
-    noticeBell(phrase);
-    if(bell){bell.classList.remove('cd3-bell-ring');requestAnimationFrame(()=>{if(alive)bell?.classList.add('cd3-bell-ring');});}
-  }
-  function loadedPath(path){return performance.getEntriesByType('resource').some(r=>{try{const u=new URL(r.name);return u.origin===location.origin&&u.pathname===path;}catch{return false;}});}
-  async function getVoiceReader(){
-    if(voiceReader&&voiceReader.app===document.querySelector('#app')?.__vue_app__)return voiceReader;
-    if(voiceReader)resetVoiceBaseline();
-    if(voiceReaderPromise)return voiceReaderPromise;
-    const app=document.querySelector('#app')?.__vue_app__;
-    if(!app?._context||!noticeBuildAvailable()||!Object.values(noticeDataModules).every(loadedPath))return null;
-    const generation=voiceGeneration;
-    voiceReaderPromise=(async()=>{
-      const [B,V,L,D]=await Promise.all([loadNoticeModule(noticeModules.bootstrap),loadNoticeModule(noticeModules.vue),loadNoticeModule(noticeDataModules.list),loadNoticeModule(noticeDataModules.dict)]);
-      if(!alive||generation!==voiceGeneration||document.querySelector('#app')?.__vue_app__!==app)return null;
-      if(typeof L.b!=='function'||typeof D.u!=='function'||typeof B["b$"]!=='function'||typeof V.l!=='function')return null;
-      let translate;
-      const host=document.createElement('div');host.hidden=true;document.body.appendChild(host);
-      const render=B["b$"];
-      try{
-        const Wrapper={name:'ChanelNoticeStatus',setup(){const dict=D.u('4');translate=dict?.dictTextFunc;return ()=>null;}};
-        const vnode=V.l(Wrapper);vnode.appContext=app._context;render(vnode,host);
-        if(typeof translate!=='function')throw Error('Diccionario no disponible');
-        voiceReader={query:()=>L.b({pageSize:20,pageNum:1,userPhone:''}),translate,host,render,app};
-        return voiceReader;
-      }catch{try{render(null,host);}catch{}host.remove();return null;}
-    })();
-    try{return await voiceReaderPromise;}catch{return null;}finally{voiceReaderPromise=null;}
-  }
-  function resetVoiceBaseline(){voiceGeneration++;voiceBaseline=null;voiceSeen.clear();voiceWatermark=0;portalCount='';if(voiceReader){try{voiceReader.render(null,voiceReader.host);}catch{}voiceReader.host.remove();voiceReader=null;}}
-  async function refreshNoticeVoice(){
-    if(!alive||voiceBusy||document.hidden||!document.hasFocus()||!isWorkbench())return;
-    voiceBusy=true;lastVoiceQuery=Date.now();const generation=voiceGeneration;
-    try{
-      const reader=await getVoiceReader();if(!reader||generation!==voiceGeneration||!alive||!document.hasFocus())return;
-      const response=await reader.query();if(!alive||generation!==voiceGeneration||document.hidden||!document.hasFocus()||!isWorkbench())return;
-      const data=actualRows(response);if(!data)return;
-      if(Number.isSafeInteger(data.total))portalCount=data.total>99?'99+':String(data.total);
-      updateBell();
-      for(const phrase of collectNewNotices(data.rows,reader.translate))playNoticeVoice(phrase);
-    }catch{}
-    finally{voiceBusy=false;}
-  }
-  function voiceFocus(){resetVoiceBaseline();if(!document.hidden&&document.hasFocus())refreshNoticeVoice();}
-  function startNoticeVoice(){
-    document.addEventListener('pointerdown',unlockNoticeAudio,{passive:true});
-    window.addEventListener('focus',voiceFocus);window.addEventListener('blur',voiceFocus);
-    document.addEventListener('visibilitychange',voiceFocus);
-    voiceTimer=setInterval(refreshNoticeVoice,60000+Math.floor(Math.random()*15001));
-    refreshNoticeVoice();
-  }
-  function stopNoticeVoice(){clearInterval(voiceTimer);resetVoiceBaseline();document.removeEventListener('pointerdown',unlockNoticeAudio);window.removeEventListener('focus',voiceFocus);window.removeEventListener('blur',voiceFocus);document.removeEventListener('visibilitychange',voiceFocus);try{audioContext?.close?.().catch(()=>{});}catch{}}
-
+  function onNoticeReady(){noticeReady=true;sendNotice('request-count');}
+  function onNoticeCount(e){const value=typeof e.detail==='string'?e.detail:'';portalCount=/^\d{1,4}\+?$/.test(value)?value:'';updateBell();}
+  function onNoticeStatus(e){const value=e.detail;const allowed=['','Abriendo notificaciones…','El portal aún está cargando. Intenta nuevamente.','No se pudo abrir Notificaciones.','Sonido activado','Sonido desactivado','Pago Recibido','Recuerda tu compromiso de pago'];if(allowed.includes(value))noticeBell(value);}
+  function onNoticeRing(e){if(!['Pago Recibido','Recuerda tu compromiso de pago'].includes(e.detail)||!bell)return;bell.classList.remove('cd3-bell-ring');requestAnimationFrame(()=>{if(alive)bell?.classList.add('cd3-bell-ring');});}
+  const noticeListeners=[['ready',onNoticeReady],['count',onNoticeCount],['status',onNoticeStatus],['ring',onNoticeRing]];
+  function startNoticeVoice(){for(const [name,fn] of noticeListeners)document.addEventListener('chanel-notice-'+name,fn);sendNotice('request-count');}
+  function stopNoticeVoice(){for(const [name,fn] of noticeListeners)document.removeEventListener('chanel-notice-'+name,fn);}
   function updateBell(){
     if(!bell)return;
     const natives=nativeNotifications();
     for(const b of natives){if(!notificationSources.has(b)){notificationSources.set(b,[b.getAttribute('tabindex'),b.getAttribute('aria-hidden')]);b.setAttribute('tabindex','-1');b.setAttribute('aria-hidden','true');}mark(b,'cd3-notification-source');}for(const [b] of notificationSources)if(!b.isConnected)notificationSources.delete(b);
     const source=liveNotification();
     const count=source?source.querySelector('.el-badge__content')?.textContent?.trim()||'':portalCount;
-    if(source&&count!==lastNativeCount){const hadCount=!!lastNativeCount;lastNativeCount=count;if(hadCount&&Date.now()-lastVoiceQuery>=10000)refreshNoticeVoice();}
+
     const valid=/^\d{1,4}\+?$/.test(count)&&count!=='0';
     if(bellBadge.textContent!==(valid?count:''))bellBadge.textContent=valid?count:'';
     bellBadge.hidden=!valid;
@@ -245,7 +124,7 @@
     if(!isWorkbench()){noticeBell('Abre el área de trabajo para consultar notificaciones.');return;}
     const native=liveNotification();
     if(native){activateBellSource(native);return;}
-    return openIndependentNotice();
+    noticeRoute=currentNoticeRoute();sendNotice('open');if(!noticeReady)noticeBell('Cargando notificaciones…');
   }
   const style=document.createElement('style');
   style.id='chanel-dock-v3-style';
@@ -399,7 +278,7 @@
       for(const item of items){const label=$('.vben-menu-item__content span',item)?.textContent.trim()||item.textContent.trim()||'Cobros';group.append(button(label,icon(item),()=>{if(item.isConnected)($('.vben-menu-tooltip__trigger',item)||item).click()},item.classList.contains('is-active')))}if(!items.length&&isWorkbench())group.append(button('Área de trabajo de cobros',glyph('work'),()=>goMode('grid'),true));
       if(isWorkbench()){group.append(sep());for(const kind of ['grid','list']){const active=kind==='list'?isList():!isList();const b=button(kind==='list'?'Modo lista':'Modo normal',glyph(kind),()=>{clearBellIntent();goMode(kind);},active);b.setAttribute('aria-pressed',String(active));group.append(b);}}else for(const [i,m] of modes.entries()){const active=m.classList.contains('is-active');const b=button(m.getAttribute('aria-label')||'Cambiar vista',glyph(modeKind(m,i,modes.length)||'grid'),()=>{if(m.isConnected&&!m.disabled)m.click()},active,m.disabled);b.setAttribute('aria-pressed',String(active));group.append(b)}
       if(group.childElementCount)group.append(sep());
-      if(!bell){bell=button('Notificaciones',glyph('bell'),openNotifications);bell.classList.add('cd3-bell');bell.title='Notificaciones · clic derecho: activar o silenciar voz';bell.oncontextmenu=e=>{e.preventDefault();voiceEnabled=!voiceEnabled;noticeBell(voiceEnabled?'Sonido activado':'Sonido desactivado');};bellBadge=document.createElement('span');bellBadge.className='cd3-bell-badge';bellBadge.hidden=true;bellBadge.setAttribute('aria-hidden','true');bellStatus=document.createElement('span');bellStatus.className='cd3-bell-status';bellStatus.hidden=true;bellStatus.setAttribute('role','status');bell.append(bellBadge,bellStatus);}
+      if(!bell){bell=button('Notificaciones',glyph('bell'),openNotifications);bell.classList.add('cd3-bell');bell.title='Notificaciones · clic derecho: activar o silenciar voz';bell.oncontextmenu=e=>{e.preventDefault();sendNotice('mute');};bellBadge=document.createElement('span');bellBadge.className='cd3-bell-badge';bellBadge.hidden=true;bellBadge.setAttribute('aria-hidden','true');bellStatus=document.createElement('span');bellStatus.className='cd3-bell-status';bellStatus.hidden=true;bellStatus.setAttribute('role','status');bell.append(bellBadge,bellStatus);}
       group.append(bell,sep());
     }
     if(noticeRoute&&noticeRoute!==currentNoticeRoute())clearBellIntent();
