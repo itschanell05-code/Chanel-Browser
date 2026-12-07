@@ -54,3 +54,28 @@ jobs:
           $tag = 'v' + (node -p "require('./package.json').version")
           gh release edit $tag --draft=false --latest --repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { throw "No se publicó el release" }
+      - name: Anunciar versión publicada
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = node -p "require('./package.json').version"
+          $tag = "v$version"
+          $release = gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName,isDraft,isPrerelease,assets | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $release.isDraft -or $release.isPrerelease -or $release.tagName -ne $tag) { throw "Release no disponible" }
+          $names = @($release.assets | ForEach-Object { $_.name })
+          if ("latest.yml" -notin $names -or "Chanel-Browser-Setup-$version-x64.exe" -notin $names) { throw "Archivos de actualización no publicados" }
+          $latest = gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName
+          if ($LASTEXITCODE -ne 0 -or $latest -ne $tag) { throw "La versión publicada no es la última" }
+          $endpoint = "repos/$env:GITHUB_REPOSITORY/contents/config/release-version.json"
+          $json = @{schema=1; version=$version} | ConvertTo-Json -Compress
+          $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))
+          for ($i=0; $i -lt 4; $i++) {
+            $sha = gh api "$endpoint" --jq .sha
+            if ($LASTEXITCODE -eq 0 -and $sha) {
+              gh api --method PUT "$endpoint" -f "message=Anunciar Chanel Browser $version" -f "content=$encoded" -f "sha=$sha" -f "branch=main"
+              if ($LASTEXITCODE -eq 0) { exit 0 }
+            }
+            Start-Sleep -Seconds (2 * ($i+1))
+          }
+          throw "No se pudo actualizar el indicador público"
