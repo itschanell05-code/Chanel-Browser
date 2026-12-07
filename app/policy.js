@@ -11,13 +11,20 @@ function allowed(raw){try{const u=new URL(raw);if(u.protocol!=='https:'||u.usern
 const googleRoots=new Set(['mail.google.com','chat.google.com','meet.google.com','accounts.google.com','account.google.com','myaccount.google.com','ogs.google.com']);
 function secureURL(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port?u:null;}catch{return null;}}
 function googleContext(raw){const u=secureURL(raw);return !!u&&googleRoots.has(u.hostname)&&allowed(raw);}
+function googleChatContext(raw){const u=secureURL(raw);return !!u&&['chat.google.com','mail.google.com'].includes(u.hostname)&&allowed(raw);}
+function googleViewerHost(h){return h==='googleusercontent.com'||h.endsWith('.googleusercontent.com')||['drive.usercontent.google.com','mail-attachment.google.com','drive.google.com','docs.google.com','www.gstatic.com','ssl.gstatic.com'].includes(h);}
 function allowedFrame(raw,topURL){
   if(allowed(raw))return true;
   if((raw==='about:blank'||raw==='about:srcdoc')&&allowed(topURL))return true;
+  if(googleChatContext(topURL)&&typeof raw==='string'&&raw.startsWith('blob:')){const inner=secureURL(raw.slice(5));return !!inner&&(googleChatContext(inner.origin)||googleViewerHost(inner.hostname));}
   const u=secureURL(raw);if(!u)return false;
   if(['www.google.com','www.recaptcha.net','recaptcha.google.com'].includes(u.hostname)&&u.pathname.startsWith('/recaptcha/'))return true;
   if(!googleContext(topURL))return false;
   const h=u.hostname;
+  // Google Chat uses changing sandbox hosts for its attachment renderer. These
+  // are never added to the address-bar allowlist or the download policy.
+  if(googleChatContext(topURL)&&(h==='googleusercontent.com'||h.endsWith('.googleusercontent.com')))return true;
+  if(googleChatContext(topURL)&&['drive.google.com','docs.google.com'].includes(h)&&/^\/(?:file\/d\/[^/]+\/(?:preview|view)|viewer(?:ng)?\/view(?:er)?|viewer(?:ng)?\/preview|embeddedfolderview)\/?$/.test(u.pathname))return true;
   if(['ogs.google.com','mail-attachment.google.com','chat.googleusercontent.com','drive.usercontent.google.com','ssl.gstatic.com','www.gstatic.com','contacts.google.com','oauthaccountmanager.googleapis.com'].includes(h))return true;
   if(/^(?:lh[0-9]|ci[0-9]|mail-attachment|[a-z0-9-]+-googleusercontent)\.googleusercontent\.com$/.test(h))return true;
   if(/^(?:[a-z0-9-]+\.)?clients[0-9]?\.google\.com$/.test(h))return true;
@@ -25,4 +32,4 @@ function allowedFrame(raw,topURL){
   if(h==='drive.google.com'&&/^\/(?:file\/d\/[^/]+\/preview|uc)\/?$/.test(u.pathname))return true;
   return false;
 }
-module.exports={sites,allowed,allowedFrame,googleContext,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
+module.exports={sites,allowed,allowedFrame,googleContext,googleChatContext,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
