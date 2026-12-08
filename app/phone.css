@@ -2,3 +2,5 @@
 #accountHelp{font-size:11px;line-height:1.4;opacity:.85;margin:8px 0}#nativeSettings{height:auto;min-height:26px;white-space:normal;text-align:center}
 
 #state{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#callNumber{font-variant-numeric:tabular-nums}
+
+.audio button[aria-pressed=true]{background:#d85b7040;color:#a32240}body.dark .audio button[aria-pressed=true]{color:#ff9aac}.audio{gap:4px}.audio .native{white-space:nowrap}
