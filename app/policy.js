@@ -76,9 +76,12 @@ function googleAuthAux(raw){
  if(u.hostname==='accounts.youtube.com')return /^\/accounts\/(?:CheckConnection|CheckCookie)\/?$/i.test(u.pathname);
  return u.hostname==='www.google.com'&&/^\/(?:accounts|signin)\/[A-Za-z0-9_\/-]+$/i.test(u.pathname);
 }
+// Regional account endpoint observed in the OAuth redirect diagnostics.
+ // Exact host only; never grant direct address-bar navigation or wildcard country domains.
+function regionalGoogleAccount(raw){return secureURL(raw)?.hostname==='accounts.google.com.co';}
 function googleAuthEnabled(){return allowed('https://accounts.google.com/');}
-function googleAuthTop(raw){const u=secureURL(raw);return !!u&&((['accounts.google.com','account.google.com','myaccount.google.com','consent.google.com'].includes(u.hostname)&&allowed(raw))||googleAuthAux(raw));}
-function allowedAuthPopup(raw,top,opener){return googleAuthEnabled()&&allowed(opener)&&googleAuthTop(top)&&googleAuthAux(raw);}
+function googleAuthTop(raw){const u=secureURL(raw);return !!u&&((['accounts.google.com','account.google.com','myaccount.google.com','consent.google.com'].includes(u.hostname)&&allowed(raw))||googleAuthAux(raw)||regionalGoogleAccount(raw));}
+function allowedAuthPopup(raw,top,opener){return googleAuthEnabled()&&allowed(opener)&&googleAuthTop(top)&&(googleAuthAux(raw)||regionalGoogleAccount(raw));}
 // Only the identified Google frame gets Storage Access; no global cookie bypass.
 function allowedStorageAccess(permission,requester,top,isMainFrame,embedding){
  if(!['storage-access','top-level-storage-access'].includes(permission)||!allowed(top))return false;
@@ -93,7 +96,8 @@ function allowedStorageAccess(permission,requester,top,isMainFrame,embedding){
 }
 function allowedFrame(raw,topURL){
   if(allowed(raw))return true;
-  if((raw==='about:blank'||raw==='about:srcdoc')&&allowed(topURL))return true;
+  const regionalContext=googleAuthEnabled()&&regionalGoogleAccount(topURL);
+  if((raw==='about:blank'||raw==='about:srcdoc')&&(allowed(topURL)||regionalContext))return true;
   if(googleChatContext(topURL)&&typeof raw==='string'){
     if(raw.startsWith('blob:'))return workspaceURL(raw.slice(5));
     if(/^data:(?:image\/(?:png|jpeg|gif|webp|avif|bmp)|application\/pdf)(?:;[^,]*)?,/i.test(raw))return true;
@@ -101,8 +105,8 @@ function allowedFrame(raw,topURL){
   }
   const u=secureURL(raw);if(!u)return false;
   if(['www.google.com','www.recaptcha.net','recaptcha.google.com'].includes(u.hostname)&&u.pathname.startsWith('/recaptcha/'))return true;
-  if(googleAuthEnabled()&&allowed(topURL)&&googleAuthAux(raw))return true;
-  if(!googleContext(topURL))return false;
+  if(googleAuthEnabled()&&((allowed(topURL)||regionalContext)&&googleAuthAux(raw)||googleAuthTop(topURL)&&regionalGoogleAccount(raw)))return true;
+  if(!googleContext(topURL)&&!regionalContext)return false;
   const h=u.hostname;
   // Google Chat uses changing sandbox hosts for its attachment renderer. These
   // are never added to the address-bar allowlist or the download policy.
