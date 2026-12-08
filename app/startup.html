@@ -6,7 +6,7 @@
 <title>Chanel Browser</title><link rel="stylesheet" href="startup.css">
 </head>
 <body><main class="scene" aria-label="Iniciando Chanel Browser">
-<svg class="stage" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Chanel Browser">
+<div class="neon-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div><svg class="stage" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Chanel Browser">
 <defs>
  <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fbeaf4"/><stop offset=".46" stop-color="#f8f0fb"/><stop offset="1" stop-color="#e5f1ff"/></linearGradient>
  <radialGradient id="halo"><stop stop-color="#ffffff"/><stop offset=".42" stop-color="#ffe3f6" stop-opacity=".8"/><stop offset="1" stop-color="#ffd4ec" stop-opacity="0"/></radialGradient>
@@ -17,7 +17,7 @@
  <path id="star" d="M0 -21 Q3 -4 21 0 Q3 4 0 21 Q-3 4 -21 0 Q-3 -4 0 -21Z"/>
  <path id="tiny" d="M0 -7 2 -2 7 0 2 2 0 7 -2 2 -7 0 -2 -2Z"/>
 </defs>
-<rect width="1920" height="1080" fill="url(#sky)"/>
+
 <ellipse class="backlight" cx="960" cy="524" rx="850" ry="575" fill="url(#halo)"/>
 <g class="scenery" fill="none" stroke="url(#metal)" stroke-width="1.2">
  <path d="M70 278V104L104 70H278 M1642 70H1816L1850 104V278 M70 802V976L104 1010H278 M1642 1010H1816L1850 976V802"/>
@@ -38,13 +38,13 @@
   <use href="#star" x="1338" y="474" fill="#fff8f4"/>
  </g>
 </g>
-<g class="icon-motion">
+<g class="icon-motion"><g class="logo-wobble">
  <!-- Original 1254 x 1254 PNG: symbol only, separated from the raster lettering. -->
  <svg x="663" y="248" width="594" height="518" viewBox="160 102 930 810" overflow="hidden">
   <image href="logo.png" width="1254" height="1254"/>
  </svg>
  <g class="icon-spark" fill="#fff8f4"><use href="#star" x="1188" y="335"/><use href="#tiny" x="735" y="701"/></g>
-</g>
+</g></g>
 <g class="title-motion">
  <ellipse cx="1250" cy="548" rx="600" ry="200" fill="url(#halo)"/>
  <!-- The actual lettering and ornamental underline are baked pixels from logo.png, not browser fonts. -->
@@ -63,6 +63,6 @@
  <g class="spark s6"><use href="#tiny" x="940" y="858" fill="#a3bde4"/><circle cx="907" cy="834" r="5" fill="#df8db8"/></g>
 </g>
 <g class="final-sheen"><path d="M275 0 H470 L-45 1080 H-240Z" fill="url(#shine)" opacity=".7"/></g>
-<g class="exit-veil"><rect width="1920" height="1080" fill="#fff8fc"/></g>
+
 </svg>
 </main><script src="startup-renderer.js"></script></body></html>
