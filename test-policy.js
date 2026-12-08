@@ -5,9 +5,9 @@ assert(p.allowedFrame('https://www.google.com/recaptcha/api2/anchor'));assert(!p
 p.apply({domains:[...p.defaultConfig.domains,'chat.google.com'],screenshots:true,downloads:true,media:false});
 for(const u of ['https://lh3.googleusercontent.com/a','https://chat.googleusercontent.com/attachment','https://mail-attachment.google.com/a','https://drive.google.com/file/d/abc/preview','https://ogs.google.com/widget']){assert(p.allowedFrame(u,'https://chat.google.com/app'),u);assert(!p.allowed(u),u);assert(!p.allowedFrame(u,'https://cc.exprescredito.com/workbench'),u);}
 assert(p.allowedFrame('about:srcdoc','https://chat.google.com/app'));assert(!p.allowed('about:srcdoc'));assert(!p.allowedFrame('about:srcdoc','https://evil.com'));
-for(const u of ['https://chat.googleusercontent.com.evil.com/a','http://lh3.googleusercontent.com/a','https://lh3.googleusercontent.com:444/a','https://drive.google.com/drive/my-drive','https://www.google.com/search?q=test'])assert(!p.allowedFrame(u,'https://chat.google.com/app'),u);
+for(const u of ['https://chat.googleusercontent.com.evil.com/a','http://lh3.googleusercontent.com/a','https://lh3.googleusercontent.com:444/a','https://www.google.com/search?q=test'])assert(!p.allowedFrame(u,'https://chat.google.com/app'),u);
 for(const u of ['https://abc-123-atari-xyz.googleusercontent.com/view','https://lh3.googleusercontent.com/chat_attachment/sample','https://drive.google.com/file/d/abc/view','https://docs.google.com/viewerng/viewer','blob:https://chat.google.com/123','blob:https://lh3.googleusercontent.com/123']){assert(p.allowedFrame(u,'https://chat.google.com/app'),u);assert(!p.allowed(u),u);assert(!p.allowedFrame(u,'https://cc.exprescredito.com/workbench'),u);}
-for(const u of ['blob:https://evil.com/123','blob:null/123','blob:https://chat.google.com.evil.com/123','https://googleusercontent.com.evil.com/a','https://drive.google.com/drive/my-drive'])assert(!p.allowedFrame(u,'https://chat.google.com/app'),u);
+for(const u of ['blob:https://evil.com/123','blob:null/123','blob:https://chat.google.com.evil.com/123','https://googleusercontent.com.evil.com/a'])assert(!p.allowedFrame(u,'https://chat.google.com/app'),u);
 for(const u of ['https://scf.usercontent.goog/view','blob:https://scf.usercontent.goog/123']){assert(p.allowedFrame(u,'https://chat.google.com/app'),u);assert(!p.allowed(u),u);assert(!p.allowedFrame(u,'https://cc.exprescredito.com/workbench'),u);}
 assert(!p.allowedFrame('https://scf.usercontent.goog.evil.com/view','https://chat.google.com/app'));
 // Account-specific attachment viewers must never authorize top-level Drive navigation.
@@ -19,7 +19,7 @@ for(const path of ['/file/u/0/d/abc_123/preview','/u/1/file/d/abc-123/view','/u/
  assert(!p.allowedFrame(url,'https://meet.google.com/'),url);
 }
 for(const path of ['/','/drive/u/0/my-drive','/drive/folders/abc','/u/0/drive/my-drive','/file/u/0/d/abc/edit','/viewerng/other','/u/0/uc/extra','/u/0/file/d/abc%2Fxyz/preview']){
- assert(!p.allowedFrame('https://drive.google.com'+path,'https://chat.google.com/app'),path);
+ const url='https://drive.google.com'+path;assert(p.allowedFrame(url,'https://chat.google.com/app'),path);assert(!p.allowed(url),path);assert(!p.allowedFrame(url,'https://cc.exprescredito.com/workbench'),path);
 }
 for(const url of ['https://drive.google.com.evil.com/u/0/uc','http://drive.google.com/u/0/uc','https://drive.google.com:444/u/0/uc','https://user@drive.google.com/u/0/uc'])assert(!p.allowedFrame(url,'https://chat.google.com/app'),url);
 // Google login auxiliary frames and storage permissions remain scoped.
@@ -42,4 +42,21 @@ assert(!p.allowedStorageAccess('storage-access',account,portal,undefined));
 assert(!p.allowedStorageAccess('storage-access','https://accounts.google.com.evil.com',portal,false));
 assert(!p.allowedStorageAccess('storage-access',account,portal,false,'https://evil.com'));
 assert(!p.allowedStorageAccess('media',account,portal,false));
+// Catalog families are supported inside authorized Chat/Gmail only.
+const chat='https://chat.google.com/app',mail='https://mail.google.com/mail/u/0/';
+const catalog=['https://mail-attachment.googleusercontent.com/a','https://drive.usercontent.google.com/a','https://drive-data-export-eu.usercontent.google.com/a','https://abc.c.docs.google.com/a','https://docs.google.com/gview','https://signaler-pa.clients6.google.com/a','https://9.client-channel.google.com/a','https://lh9.google.com/a','https://foo.googleapis.com/a','https://foo.gstatic.com/a','https://foo.gvt1.com/a','https://foo.gvt2.com/a','https://foo.googledrive.com/a','https://foo.usercontent.goog/a','https://slides.google.com/a','https://sheets.google.com/a','https://www.google.com/_/viewer/a','https://accounts.youtube.com/accounts/CheckConnection'];
+for(const url of catalog){assert(p.workspaceURL(url),url);assert(p.allowedFrame(url,chat),url);assert(p.allowedFrame(url,mail),url);assert(!p.allowed(url),url);}
+for(const url of ['https://googleusercontent.com.evil.com/a','https://evilgoogleapis.com/a','https://www.youtube.com/watch?v=x','https://www.google.com/search?q=x','http://drive.google.com/a','https://foo.gstatic.com:444/a','https://user@drive.google.com/a','file:///etc/passwd','data:text/html,abc'])assert(!p.allowedFrame(url,chat),url);
+const pdf='chrome-extension://mhjfbmdgcfjbbpaeofohoefgiehjai/index.html';
+assert(p.allowedFrame(pdf,chat));assert(!p.allowed(pdf));assert(!p.allowedFrame(pdf,portal));assert(!p.allowedFrame('chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/index.html',chat));
+assert(p.pdfResource('chrome://resources/js/a.js',chat,pdf));assert(!p.pdfResource('chrome://resources/js/a.js',chat,chat));assert(!p.pdfResource('chrome://settings/',chat,pdf));assert(!p.pdfResource(pdf,portal,pdf));
+assert(p.allowedFrame('data:image/png;base64,AAAA',chat));assert(!p.allowedFrame('data:image/svg+xml,<svg/>',chat));
+assert(p.allowedStorageAccess('top-level-storage-access',mail,mail,true));
+assert(!p.allowedStorageAccess('top-level-storage-access',portal,portal,true));
+assert(!p.allowedStorageAccess('top-level-storage-access','https://evil.com',mail,true));
+assert(p.allowedStorageAccess('storage-access','https://drive.usercontent.google.com',mail,false));
+const preview='https://drive.google.com/file/d/abc/view';
+assert(p.workspacePopup(preview,chat));assert(p.workspacePopup('https://drive.usercontent.google.com/a',chat,preview));
+assert(!p.workspacePopup('https://drive.google.com/drive/my-drive',chat,preview));assert(!p.workspacePopup(preview,portal));assert(!p.workspacePopup('https://evil.com/a',chat,preview));
+assert.equal(p.popupFrameContext(preview,chat),chat);
 p.apply({domains:['example.com/path/'],screenshots:true,downloads:false,media:false});assert(p.allowed('https://example.com/path/a'));assert(!p.allowed('https://example.com/pathology'));assert(!p.allowed('https://cc.cashimax.com'));assert.throws(()=>p.validate({domains:['*.example.com']}));console.log('Pruebas de política correctas');
