@@ -80,6 +80,10 @@ const previousPolicy=p.getConfig();
 p.apply({...previousPolicy,domains:previousPolicy.domains.filter(d=>d!=='accounts.google.com')});
 assert(!p.allowedAuthPopup(regional,account,projection));assert(!p.allowedAuthPopup(regional,regional,projection));assert(!p.allowedFrame(regional,regional));
 p.apply(previousPolicy);
+// Account session propagation, without allowing general YouTube navigation.
+const setsid='https://accounts.youtube.com/accounts/SetSID';
+assert(p.allowedAuthPopup(setsid,account,projection));assert(p.allowedAuthPopup(setsid,setsid,projection));assert(p.allowedFrame(setsid,account));assert(!p.allowed(setsid));assert(!p.allowedFrame(setsid,projection));assert(!p.allowedAuthPopup(setsid,projection,projection));assert(!p.allowedAuthPopup(setsid,account,'https://evil.com/'));
+for(const url of ['https://www.youtube.com/watch?v=x','https://accounts.youtube.com/','https://accounts.youtube.com.evil.com/accounts/SetSID','https://accounts.youtube.com:444/accounts/SetSID','http://accounts.youtube.com/accounts/SetSID'])assert(!p.allowedAuthPopup(url,account,projection),url);
 // Clipboard writes are scoped to same-origin authorized work pages.
 for(const host of ['cc.exprescredito.com','cc.cashimax.com','cc.rapikredito.com']){
  const origin='https://'+host, page=origin+'/workbench/detail';
