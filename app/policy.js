@@ -23,7 +23,7 @@ const workspaceExact=new Set([
  'gg.google.com','video.google.com','inputtools.google.com','script.google.com',
  'sites.google.com','takeout.google.com','ipv4.google.com','ssl.google-analytics.com',
  'www.google-analytics.com','s.ytimg.com','i.ytimg.com','yt3.ggpht.com',
- 'www.google.com','accounts.youtube.com','workspace.google.com',
+ 'www.google.com','google.com','accounts.youtube.com','workspace.google.com','gmail.com','www.gmail.com','gsi.google.com','notifications.google.com',
  'calendar.google.com','tasks.google.com','keep.google.com','people.google.com',
  'photos.google.com','fonts.googleapis.com','fonts.gstatic.com','scf.usercontent.goog'
 ]);
@@ -53,7 +53,7 @@ function workspaceViewer(raw){
  const u=secureURL(raw);if(!u)return false;
  const h=u.hostname,path=u.pathname.replace(/^\/u\/\d+(?=\/)/,'').replace(/^\/file\/u\/\d+(?=\/d\/)/,'/file');
  if(['drive.google.com','docs.google.com','sheets.google.com','slides.google.com'].includes(h))
-  return /^\/(?:file\/d\/|viewer(?:ng)?(?:\/|$)|uc(?:\/|$)|thumbnail(?:\/|$)|open(?:\/|$)|document\/|spreadsheets\/|presentation\/|drawings\/|embeddedfolderview(?:\/|$)|embed(?:\/|$))/.test(path);
+  return /^\/(?:file\/d\/|viewer(?:ng)?(?:\/|$)|uc(?:\/|$)|thumbnail(?:\/|$)|open(?:\/|$)|document\/|spreadsheets\/|presentation\/|drawings\/|embeddedfolderview(?:\/|$)|gview(?:\/|$)|embed(?:\/|$))/.test(path);
  return (h==='googleusercontent.com'||h.endsWith('.googleusercontent.com')||h==='usercontent.google.com'||h.endsWith('.usercontent.google.com')||h==='usercontent.goog'||h.endsWith('.usercontent.goog')||h==='mail-attachment.google.com');
 }
 function workspacePopup(raw,opener,top=opener){return googleChatContext(opener)&&(googleChatContext(top)||workspaceViewer(top)||top==='about:blank'||top==='')&&(workspaceViewer(raw)||(typeof raw==='string'&&raw.startsWith('blob:')&&workspaceURL(raw.slice(5))));}
