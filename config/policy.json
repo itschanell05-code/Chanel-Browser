@@ -1,5 +1,5 @@
 {
-  "revision": 9,
+  "revision": 10,
   "config": {
     "domains": [
       "cc.exprescredito.com",
@@ -29,7 +29,8 @@
       "www.renapo.gob.mx",
       "chat.google.com",
       "workspace.google.com",
-      "ogs.google.com"
+      "ogs.google.com",
+      "lh3.googleusercontent.com"
     ],
     "screenshots": true,
     "downloads": true,
