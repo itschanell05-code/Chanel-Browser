@@ -1,33 +1,45 @@
 *{box-sizing:border-box}
-:root{color-scheme:dark;font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080e1b;user-select:none}
-.scene{position:relative;width:100%;height:100%;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 44%,#132c49 0,#0c192b 35%,#080e1b 76%)}
-.ambient{position:absolute;left:50%;top:48%;width:560px;height:260px;margin:-130px -280px;border-radius:50%;background:radial-gradient(ellipse,#3e95ff36 0,#276bd515 40%,transparent 72%);opacity:0;transform:scale(.68);will-change:transform,opacity}
-.ring{position:absolute;left:50%;top:48%;width:170px;height:170px;margin:-85px;border:1px solid #7cc9ff65;border-radius:50%;opacity:0;transform:scale(.55);will-change:transform,opacity}
-.ring2{border-color:#9ae5ff38}
-.brand{position:absolute;left:50%;top:48%;width:480px;height:130px;transform:translate(-50%,-50%)}
-.symbol{position:absolute;left:calc(50% - 58px);top:7px;width:116px;height:116px;opacity:0;transform:translate3d(0,8px,0) scale(.66);will-change:transform,opacity}
-.symbol img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 20px #399cff3b)}
-.wordmask{position:absolute;left:164px;top:29px;width:310px;height:86px;overflow:hidden;opacity:0;will-change:opacity}
-.wordmark{transform:translate3d(-28px,0,0);will-change:transform}
-h1{font-size:38px;line-height:1.12;letter-spacing:-1.65px;font-weight:650;margin:0;white-space:nowrap;color:#f5f9ff}
-h1 span{font-weight:350;color:#c5ddfa}
-p{font-size:10px;font-weight:550;letter-spacing:3.0px;color:#9ab4ce;margin:12px 0 0;white-space:nowrap}
-.baseline{position:absolute;left:50%;bottom:47px;width:100px;height:2px;margin-left:-50px;background:#b6dfff1a;border-radius:2px;overflow:hidden;opacity:0;will-change:opacity}
-.baseline i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3678dd,#a9e8ff);transform:scaleX(0);transform-origin:left;will-change:transform}
-body.play .ambient{animation:ambient 2800ms cubic-bezier(.2,.65,.3,1) both}
-body.play .ring{animation:wave 1150ms 160ms cubic-bezier(.15,.55,.25,1) both}
-body.play .ring2{animation:wave 1250ms 340ms cubic-bezier(.15,.55,.25,1) both}
-body.play .symbol{animation:logo 2800ms linear both}
-body.play .wordmask{animation:reveal 2800ms linear both}
-body.play .wordmark{animation:word 2800ms linear both}
-body.play .baseline{animation:line 2800ms linear both}
-body.play .baseline i{animation:progress 2550ms 100ms cubic-bezier(.2,.7,.3,1) both}
-@keyframes logo{0%{opacity:0;transform:translate3d(0,8px,0) scale(.66)}18%{opacity:1;transform:translate3d(0,0,0) scale(1);animation-timing-function:cubic-bezier(.2,.8,.3,1)}32%{opacity:1;transform:translate3d(0,0,0) scale(1);animation-timing-function:cubic-bezier(.2,.75,.22,1)}58%,87%{opacity:1;transform:translate3d(-148px,0,0) scale(.84)}100%{opacity:0;transform:translate3d(-148px,-3px,0) scale(.82)}}
-@keyframes reveal{0%,38%{opacity:0}60%,87%{opacity:1}100%{opacity:0}}
-@keyframes word{0%,38%{transform:translate3d(-28px,0,0);animation-timing-function:cubic-bezier(.16,1,.3,1)}62%,87%{transform:translate3d(0,0,0)}100%{transform:translate3d(0,-3px,0)}}
-@keyframes ambient{0%{opacity:0;transform:scale(.68)}25%{opacity:1;transform:scale(1)}86%{opacity:.85;transform:scale(1.08)}100%{opacity:0;transform:scale(1.12)}}
-@keyframes wave{0%{opacity:0;transform:scale(.55)}20%{opacity:.75}100%{opacity:0;transform:scale(2.05)}}
-@keyframes line{0%,16%{opacity:0}28%,86%{opacity:1}100%{opacity:0}}
-@keyframes progress{to{transform:scaleX(1)}}
-@media(prefers-reduced-motion:reduce){body.play .ambient,body.play .ring,body.play .ring2,body.play .baseline{animation:none;opacity:0}body.play .symbol{animation:none;opacity:1;transform:translate3d(-148px,0,0) scale(.84)}body.play .wordmask{animation:none;opacity:1}body.play .wordmark{animation:none;transform:none}}
+:root{color-scheme:light}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f8eefa;user-select:none}
+.scene{position:relative;width:100%;height:100%;overflow:hidden;isolation:isolate;background:#f8eefa}
+.stage{display:block;width:100%;height:100%;object-fit:contain}
+.backlight,.scenery,.magic,.orbit-wide,.orbit-sweep,.icon-motion,.icon-spark,.title-motion,.title-spark,.stardust,.spark,.final-sheen,.exit-veil{will-change:transform,opacity}
+.backlight{opacity:.7;transform-origin:960px 524px}
+.scenery{opacity:0}
+.magic{opacity:0;transform-origin:960px 540px;transform:scale(.55)}
+.orbit-wide,.orbit-sweep{transform-origin:960px 540px;opacity:0}
+.icon-motion{transform-origin:960px 507px;opacity:0;transform:translate3d(0,45px,0) scale(.58)}
+.icon-spark,.title-spark,.stardust,.spark{opacity:0}
+.title-motion{transform-origin:1250px 507px;opacity:0;transform:translate3d(-65px,0,0) scale(.94)}
+.final-sheen{opacity:0;transform:translate3d(-550px,0,0)}
+.exit-veil{opacity:0}
+body.play .backlight{animation:bloom 2800ms ease both}
+body.play .scenery{animation:frame 2800ms ease both}
+body.play .magic{animation:magic 2800ms linear both}
+body.play .orbit-wide{animation:orbit 1450ms 90ms cubic-bezier(.15,.65,.2,1) both}
+body.play .orbit-sweep{animation:sweep 1150ms 150ms cubic-bezier(.12,.7,.18,1) both}
+body.play .icon-motion{animation:emblem 2800ms linear both}
+body.play .icon-spark{animation:twinkle 760ms 380ms ease both;transform-origin:1188px 335px}
+body.play .title-motion{animation:wordmark 2800ms linear both}
+body.play .title-spark{animation:twinkle 740ms 1350ms ease both;transform-origin:1693px 432px}
+body.play .stardust{animation:dust 2800ms ease both}
+body.play .spark{animation:twinkle 950ms cubic-bezier(.18,.7,.22,1) both;transform-box:fill-box;transform-origin:center}
+body.play .s1{animation-delay:120ms}body.play .s2{animation-delay:260ms}body.play .s3{animation-delay:400ms}body.play .s4{animation-delay:530ms}body.play .s5{animation-delay:680ms}body.play .s6{animation-delay:820ms}
+body.play .final-sheen{animation:sheen 650ms 1550ms ease-in-out both}
+body.play .exit-veil{animation:exit 2800ms ease both}
+@keyframes bloom{0%{opacity:.6;transform:scale(.8)}25%{opacity:1;transform:scale(1.05)}90%,100%{opacity:.9;transform:scale(1)}}
+@keyframes frame{0%,9%{opacity:0}32%,88%{opacity:.75}100%{opacity:0}}
+@keyframes magic{0%{opacity:0;transform:scale(.55)}16%{opacity:1;transform:scale(1.03);animation-timing-function:cubic-bezier(.25,.75,.2,1)}32%{opacity:1;transform:scale(1)}60%{opacity:.6;transform:translate3d(-335px,0,0) scale(.85)}88%{opacity:.5;transform:translate3d(-335px,0,0) scale(.85)}100%{opacity:0;transform:translate3d(-335px,0,0) scale(.9)}}
+@keyframes orbit{0%{opacity:0;transform:rotate(-55deg) scale(.65)}25%{opacity:.9}75%{opacity:.7}100%{opacity:.2;transform:rotate(18deg) scale(1.07)}}
+@keyframes sweep{0%{opacity:0;transform:rotate(-50deg) scale(.7)}26%{opacity:1}75%{opacity:.9}100%{opacity:0;transform:rotate(35deg) scale(1.12)}}
+@keyframes emblem{0%{opacity:0;transform:translate3d(0,45px,0) scale(.58);animation-timing-function:cubic-bezier(.18,.8,.22,1.16)}17%{opacity:1;transform:translate3d(0,-8px,0) scale(1.045);animation-timing-function:cubic-bezier(.2,.65,.25,1)}29%{opacity:1;transform:translate3d(0,0,0) scale(1);animation-timing-function:cubic-bezier(.22,.76,.18,1)}60%,88%{opacity:1;transform:translate3d(-400px,0,0) scale(.86)}100%{opacity:0;transform:translate3d(-400px,-8px,0) scale(.84)}}
+@keyframes wordmark{0%,32%{opacity:0;transform:translate3d(-65px,0,0) scale(.94);animation-timing-function:cubic-bezier(.16,1,.3,1)}62%,88%{opacity:1;transform:translate3d(0,0,0) scale(1)}100%{opacity:0;transform:translate3d(0,-8px,0) scale(.99)}}
+@keyframes twinkle{0%{opacity:0;transform:scale(.12) rotate(-18deg)}28%{opacity:1;transform:scale(1.1) rotate(0deg)}58%{opacity:.8;transform:scale(.76)}100%{opacity:0;transform:scale(.15) rotate(18deg)}}
+@keyframes dust{0%{opacity:0}12%,45%{opacity:1}72%,100%{opacity:0}}
+@keyframes sheen{0%{opacity:0;transform:translate3d(-550px,0,0)}22%{opacity:.55}75%{opacity:.55}100%{opacity:0;transform:translate3d(2100px,0,0)}}
+@keyframes exit{0%,90%{opacity:0}100%{opacity:.96}}
+@media(prefers-reduced-motion:reduce){
+ body.play .backlight,body.play .scenery,body.play .magic,body.play .orbit-wide,body.play .orbit-sweep,body.play .icon-spark,body.play .title-spark,body.play .stardust,body.play .spark,body.play .final-sheen,body.play .exit-veil{animation:none;opacity:0}
+ body.play .icon-motion{animation:none;opacity:1;transform:translate3d(-400px,0,0) scale(.86)}
+ body.play .title-motion{animation:none;opacity:1;transform:none}
+}
