@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),{normalize,createNative,ACTIONS}=require('../app/phone-native');
+assert(!normalize(null).available);
+assert.deepEqual(normalize({available:false,reason:'ambiguous'}),{available:false,reason:'ambiguous'});
+assert.equal(normalize({available:true,status:'connected',canHangup:true,speakerLevel:55,micMuted:false}).status,'connected');
+assert.equal(normalize({available:true,status:'connected',canHangup:true,speakerLevel:55,micMuted:false}).speakerLevel,55);
+assert.equal(normalize({available:true,status:'private text',speakerLevel:101,micMuted:'yes'}).status,'unknown');
+assert.equal(normalize({available:true,speakerLevel:-1}).speakerLevel,null);
+assert(!ACTIONS.has('dial'));assert(!ACTIONS.has('exec'));assert(!ACTIONS.has('hide'));
+assert(!JSON.stringify(normalize({available:true,phone:'PRIVATE',password:'PRIVATE',status:'PRIVATE'})).includes('PRIVATE'));
+(async()=>{const disabled=createNative({getExe:()=>{throw Error('must not execute')},helper:'none',platform:'linux'});assert(!(await disabled('hangup')).available);console.log('Native phone: allowlist, safe output and platform isolation OK');})().catch(e=>{console.error(e);process.exitCode=1});
