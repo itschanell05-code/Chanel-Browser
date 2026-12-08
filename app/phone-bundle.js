@@ -17,15 +17,17 @@ const manifest=Object.freeze({
   "ringing.wav": "a2efa78855ed15dd4e882e4adde00764d3ec59936ecad9fb953f0963a83ab740",
   "ringtone.wav": "a2efa78855ed15dd4e882e4adde00764d3ec59936ecad9fb953f0963a83ab740",
   "swresample-3.dll": "2ba957a313d4da527575cf29b379d400548f53ce57561a2116f37f7db96ce4c8",
-  "swscale-5.dll": "1269ec7dd3a38fc1bd8b8fceed1b5880ecc40bf6d7b2a9ad1a39d052017dbb24"
+  "swscale-5.dll": "1269ec7dd3a38fc1bd8b8fceed1b5880ecc40bf6d7b2a9ad1a39d052017dbb24",
+  "InfinitySip.ini": "c0183c2d828b8cb083f8488120a110ba21bb68e436f3c447550d3d3b141328b1",
+  "Contacts.xml": "4537f9da2517090bd3807030122e62115987ae65d3eb86270ec87d7e07406c14"
 });
 function stageEngine(source,dest,expected=manifest){
  if(!source||!dest||fs.existsSync(dest))throw Error('El destino debe ser nuevo.');
  const root=fs.realpathSync(source),files=[];
- // Validate every expected file before creating output. No config/history/uninstaller is ever copied.
+ // Only the exact clean INI and empty contacts template pass the pinned hashes; no personal data or uninstaller is copied.
  for(const [rel,hash] of Object.entries(expected)){
   const file=path.join(root,rel),real=fs.realpathSync(file);
-  if(real!==file||!fs.statSync(real).isFile())throw Error('Archivo no válido: '+rel);
+  if(path.relative(root,real)!==path.normalize(rel)||!fs.statSync(real).isFile())throw Error('Archivo no válido: '+rel);
   const data=fs.readFileSync(real);
   if(crypto.createHash('sha256').update(data).digest('hex')!==hash)throw Error('Archivo distinto del motor auditado: '+rel);
   files.push([rel,data]);
