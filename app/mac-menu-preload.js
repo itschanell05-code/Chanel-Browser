@@ -1,0 +1,1 @@
+'use strict';const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('macMenu',{onData:fn=>ipcRenderer.on('chanel:mac-menu-data',(_e,data)=>fn(data)),choose:id=>ipcRenderer.send('chanel:mac-menu',id)});
