@@ -10,4 +10,11 @@ assert(!shouldUseGmailTab(chooser+'&client_id=x',gmail,p.allowed));
 assert(!shouldUseGmailTab('https://accounts.google.com/AccountChooser?continue=https://evil.com',gmail,p.allowed));
 assert(canReturnToGmailTab(next,gmail,p.allowed));assert(!canReturnToGmailTab(next,opener,p.allowed));
 assert(popupNavigation('https://lh3.googleusercontent.com/a',false,p.allowed,p.allowedFrame,gmail));assert(!popupNavigation('https://lh3.googleusercontent.com/a',true,p.allowed,p.allowedFrame,gmail));
+// OAuth popups must retain the opener and never become ordinary Gmail account switching.
+for(const url of ['https://accounts.google.com/gsi/transform','https://accounts.google.com/o/oauth2/v2/auth?client_id=x','https://accounts.google.com/v3/signin/challenge/pwd']){
+ assert(popupAllowed(url,opener,p.allowed));
+ assert(!shouldUseGmailTab(url,opener,p.allowed));
+}
+assert(popupNavigation('https://chanelproyecciones.space/auth/callback?code=test',true,p.allowed,p.allowedFrame,opener));
+assert(!popupNavigation('https://evil.com/auth/callback?code=test',true,p.allowed,p.allowedFrame,opener));
 p.apply({domains:['chanelproyecciones.space'],screenshots:true,downloads:true,media:false});assert(!popupNavigation(good,true,p.allowed,p.allowedFrame));console.log('Política de ventanas emergentes: OK');
