@@ -11,15 +11,15 @@ function safeDomain(raw){
  try{const h=new URL(raw).hostname.toLowerCase();
  if(!h||h.length>253||!/^[a-z0-9.-]+$/.test(h))return 'sin dominio';
  // Dynamic attachment names may contain identifiers; omit their subdomains.
- if(h.endsWith('.googleusercontent.com'))return '*.googleusercontent.com';
+ for(const suffix of ['googleusercontent.com','usercontent.google.com','usercontent.goog'])if(h.endsWith('.'+suffix))return '*.'+suffix;
  return h;
  }catch{return 'sin dominio';}
 }
 function createDiagnostics({limit=40,clock=Date.now}={}){
  const rows=new Map();
  return {record(kind,top,target,code){
-  if(!['frame','main','image','xhr','media','object','popup','permission'].includes(kind))return;
-  const reason=typeof code==='number'&&Number.isInteger(code)?String(code):typeof code==='string'&&/^(?:net::ERR_[A-Z0-9_]+|POLICY|DENIED|ERROR)$/.test(code)?code:'ERROR';
+  if(!['frame','main','image','xhr','media','object','popup','permission','script','stylesheet','font','webSocket','other'].includes(kind))return;
+  const reason=typeof code==='number'&&Number.isInteger(code)?String(code):typeof code==='string'&&/^(?:net::ERR_[A-Z0-9_]+|POLICY|DENIED|STORAGE_ACCESS_DENIED|TOP_LEVEL_STORAGE_ACCESS_DENIED|ERROR)$/.test(code)?code:'ERROR';
   const source=safeDomain(top),destination=safeDomain(target);
   const key=[kind,source,destination,reason].join(' | ');
   const row=rows.get(key);rows.delete(key);rows.set(key,{kind,source,destination,reason,count:(row?.count||0)+1,time:clock()});
