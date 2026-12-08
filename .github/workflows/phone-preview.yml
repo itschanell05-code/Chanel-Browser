@@ -1,0 +1,33 @@
+name: Chanel Phone - instalador de prueba
+on:
+  push:
+    branches: ['feat/phone-compact-toolbar']
+    paths: ['.github/workflows/phone-preview.yml', 'package.json', 'app/**', 'tests/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chanel-phone-preview
+  cancel-in-progress: true
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/feat/phone-compact-toolbar'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+      - name: Pruebas
+        run: npm test
+      - name: Compilar instalador independiente
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: Guardar instalador de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chanel-Browser-0.6.3-Phone-Preview
+          path: dist/Chanel-Browser-Setup-0.6.3-x64.exe
+          if-no-files-found: error
+          retention-days: 14
