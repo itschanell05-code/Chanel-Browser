@@ -30,7 +30,7 @@ function allowedStorageAccess(permission,requester,top,isMainFrame,embedding){
  const identity=['accounts.google.com','account.google.com','myaccount.google.com','consent.google.com'];
  if(e&&!allowed(embedding)&&!identity.includes(e.hostname)&&!(googleChatContext(top)&&googleViewerHost(e.hostname)))return false;
  if(googleAuthEnabled()&&identity.includes(u.hostname))return true;
- return googleChatContext(top)&&googleViewerHost(u.hostname);
+ return googleChatContext(top)&&['drive.google.com','docs.google.com','drive.usercontent.google.com','mail-attachment.google.com','scf.usercontent.goog'].includes(u.hostname);
 }
 function allowedFrame(raw,topURL){
   if(allowed(raw))return true;
