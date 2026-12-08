@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {createCallObserver,numberFromUpload,ENDPOINT}=require('../app/phone-cc');
-const top='https://cc.exprescredito.com/workbench';let time=1000;
+const {createCallObserver,numberFromUpload,PATH,ORIGINS}=require('../app/phone-cc');
+const top='https://cc.exprescredito.com/workbench';let time=1000;const ENDPOINT=new URL(top).origin+PATH;
 const c=createCallObserver({now:()=>time,ttl:1000});
 const payload=Buffer.from(JSON.stringify({caseNo:'SYNTHETIC',phone:'5550101234',ignored:'NOT_RETAINED'}));
 const d={id:1,webContentsId:12,method:'POST',resourceType:'xhr',url:ENDPOINT,initiatorOrigin:new URL(top).origin,uploadData:[{bytes:payload.subarray(0,10)},{bytes:payload.subarray(10)}]};
@@ -23,7 +23,7 @@ assert(c.begin(d,top));
 assert(!c.complete({...d,statusCode:200,fromCache:true},top));
 assert(c.begin(d,top));
 assert(c.complete({...d,statusCode:200},top));
-assert.deepEqual(c.snapshot(12,top),{phone:'5550101234',status:'http-accepted'});
+assert.deepEqual(c.snapshot(12,top),{phone:'5550101234',status:'http-accepted',portal:'Exprescredito'});
 assert.equal(c.snapshot(13,top),null);
 assert.equal(c.snapshot(12,'https://example.com'),null);
 assert(!c.complete({...d,statusCode:200},top));
@@ -31,3 +31,20 @@ time+=1001;assert.equal(c.snapshot(12,top),null);
 assert(c.begin(d,top));c.drop(d);assert(!c.complete({...d,statusCode:200},top));
 assert(c.begin(d,top));c.clear();assert(!c.complete({...d,statusCode:200},top));
 console.log('CC phone: passive exact origin, bounded body, HTTP completion, no credential retention, no replay, expiration and isolation OK');
+
+assert.equal(ORIGINS.length,3);
+for(const [host,label] of [['cc.exprescredito.com','Exprescredito'],['cc.rapikredito.com','Rapikredito'],['cc.cashimax.com','Cashimax']]){
+ const origin='https://'+host, page=origin+'/workbench',request={...d,url:origin+PATH,initiatorOrigin:origin};
+ c.clear();assert(c.begin(request,page));assert(c.complete({...request,statusCode:200},page));
+ assert.deepEqual(c.snapshot(12,page),{phone:'5550101234',status:'http-accepted',portal:label});
+ for(const other of ORIGINS.filter(o=>o!==origin)){
+ assert.equal(c.snapshot(12,other+'/workbench'),null);
+ assert(!c.begin(request,other+'/workbench'));
+ c.clear();assert(c.begin(request,page));assert(!c.complete({...request,url:other+PATH,initiatorOrigin:other,statusCode:200},other+'/workbench'));
+ }
+ assert(!c.begin({...request,url:origin+PATH+'?x=1'},page));
+ assert(!c.begin(request,'https://'+host+'.example.com/workbench'));
+ assert(!c.begin(request,'http://'+host+'/workbench'));
+ assert(!c.begin(request,'https://'+host+':444/workbench'));
+}
+console.log('Three exact corporate CC origins; no cross-portal call leakage');
