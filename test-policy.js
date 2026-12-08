@@ -59,6 +59,27 @@ const preview='https://drive.google.com/file/d/abc/view';
 assert(p.workspacePopup(preview,chat));assert(p.workspacePopup('https://drive.usercontent.google.com/a',chat,preview));
 assert(!p.workspacePopup('https://drive.google.com/drive/my-drive',chat,preview));assert(!p.workspacePopup(preview,portal));assert(!p.workspacePopup('https://evil.com/a',chat,preview));
 assert.equal(p.popupFrameContext(preview,chat),chat);
+// Regional OAuth redirect, scoped to an existing authorized Google popup.
+const regional='https://accounts.google.com.co/signin/continue';
+const projection='https://chanelproyecciones.space/';
+assert(!p.allowed(regional));
+assert(p.allowedAuthPopup(regional,account,projection));
+assert(p.allowedAuthPopup(regional,regional,projection));
+assert(p.allowedAuthPopup(aux,regional,projection));
+assert(!p.allowedAuthPopup(regional,projection,projection));
+assert(!p.allowedAuthPopup(regional,account,'https://evil.com/'));
+assert(!p.allowedFrame(regional,projection));
+assert(p.allowedFrame(regional,account));
+assert(p.allowedFrame('about:blank',regional));
+assert(p.allowedFrame('https://ssl.gstatic.com/a',regional));
+assert(!p.allowedFrame('https://evil.com/',regional));
+for(const u of ['http://accounts.google.com.co/','https://accounts.google.com.co:444/','https://user@accounts.google.com.co/','https://accounts.google.com.co.evil.com/','https://www.google.com.co/','https://accounts.google.com.mx/']){
+ assert(!p.allowedAuthPopup(u,account,projection),u);assert(!p.allowedFrame(u,regional),u);
+}
+const previousPolicy=p.getConfig();
+p.apply({...previousPolicy,domains:previousPolicy.domains.filter(d=>d!=='accounts.google.com')});
+assert(!p.allowedAuthPopup(regional,account,projection));assert(!p.allowedAuthPopup(regional,regional,projection));assert(!p.allowedFrame(regional,regional));
+p.apply(previousPolicy);
 // Clipboard writes are scoped to same-origin authorized work pages.
 for(const host of ['cc.exprescredito.com','cc.cashimax.com','cc.rapikredito.com']){
  const origin='https://'+host, page=origin+'/workbench/detail';
