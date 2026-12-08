@@ -15,6 +15,13 @@ function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.p
  const dest=path.join(path.dirname(file),'InfinitySip-native');
  if(fs.existsSync(dest))return false;const ok=await dialog.showMessageBox(host,{type:'question',message:'¿Activar el motor InfinitySip incluido?',detail:'Se prepara una instalación local sin cuentas ni historial. Si ya tienes InfinitySip configurado, cancela y vincula la instalación existente para conservar tus datos.',buttons:['Cancelar','Activar'],defaultId:0,cancelId:0});if(ok.response!==1||!isAdmin()||exe())return false;
  const x=stageEngine(bundledDir,dest);fs.writeFileSync(file,JSON.stringify({exe:x}));return true;}
- return {state,configure,native,activate};
+ async function importClean(){if(platform!=='win32'||!isAdmin()||exe())return false;
+ const dest=path.join(path.dirname(file),'InfinitySip-native');if(fs.existsSync(dest))return false;
+ const result=await dialog.showOpenDialog(host,{title:'Seleccionar la carpeta InfinitySip del ZIP limpio',properties:['openDirectory']});if(result.canceled||!isAdmin()||exe())return false;
+ const source=result.filePaths?.[0];if(!source)return false;
+ const ok=await dialog.showMessageBox(host,{type:'question',message:'¿Instalar InfinitySip original sin cuentas ni historial?',detail:'Se comprobarán los 19 archivos mediante SHA-256. No se sustituye una instalación existente.',buttons:['Cancelar','Instalar'],defaultId:0,cancelId:0});
+ if(ok.response!==1||!isAdmin()||exe())return false;
+ const x=stageEngine(source,dest);fs.writeFileSync(file,JSON.stringify({exe:x}));return true;}
+ return {state,configure,native,activate,importClean};
 }
 module.exports={parseIni,createBridge};
