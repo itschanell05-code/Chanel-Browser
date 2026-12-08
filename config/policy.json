@@ -1,5 +1,5 @@
 {
-  "revision": 12,
+  "revision": 13,
   "config": {
     "domains": [
       "cc.exprescredito.com",
@@ -30,7 +30,8 @@
       "chat.google.com",
       "workspace.google.com",
       "ogs.google.com",
-      "lh3.googleusercontent.com"
+      "lh3.googleusercontent.com",
+      "web.whatsapp.com"
     ],
     "screenshots": true,
     "downloads": true,
