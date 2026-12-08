@@ -4,3 +4,5 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),'phone-bundle-test-'));try{const
 
 // A configured INI must not be accepted in place of the pristine template.
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'clean-phone-test-'));try{const src=path.join(tmp,'src');fs.mkdirSync(src);fs.writeFileSync(path.join(src,'InfinitySip.ini'),'[Account1]\\npassword=secret');assert.throws(()=>stageEngine(src,path.join(tmp,'out'),{'InfinitySip.ini':manifest['InfinitySip.ini']}));assert(!fs.existsSync(path.join(tmp,'out')));}finally{fs.rmSync(tmp,{recursive:true,force:true});}
+
+const {verifyRuntime}=require('../app/phone-bundle');const rr=fs.mkdtempSync(path.join(os.tmpdir(),'phone-runtime-'));try{const exe=path.join(rr,'InfinitySip.exe');fs.writeFileSync(exe,'approved');const expected={'InfinitySip.exe':crypto.createHash('sha256').update('approved').digest('hex')};assert(verifyRuntime(rr,expected));fs.writeFileSync(exe,'different');assert(!verifyRuntime(rr,expected));}finally{fs.rmSync(rr,{recursive:true,force:true});}
