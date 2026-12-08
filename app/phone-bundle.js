@@ -36,4 +36,12 @@ function stageEngine(source,dest,expected=manifest){
  try{for(const [rel,data] of files){const out=path.join(temp,rel);fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,data,{flag:'wx'});}fs.renameSync(temp,dest);}finally{fs.rmSync(temp,{recursive:true,force:true});}
  return path.join(dest,'InfinitySip.exe');
 }
-module.exports={manifest,stageEngine};
+// A profile setting is not permission to run arbitrary executables renamed InfinitySip.exe.
+function verifyRuntime(dir,expected=manifest){
+ try{const root=fs.realpathSync(dir);for(const [rel,hash] of Object.entries(expected)){
+ if(!/\.(exe|dll)$/i.test(rel))continue;
+ const file=path.join(root,rel),real=fs.realpathSync(file);
+ if(path.relative(root,real)!==path.normalize(rel)||!fs.statSync(real).isFile()||crypto.createHash('sha256').update(fs.readFileSync(real)).digest('hex')!==hash)return false;
+ }return true;}catch{return false;}
+}
+module.exports={manifest,stageEngine,verifyRuntime};
