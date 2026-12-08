@@ -5,10 +5,10 @@ function menuBounds(point,area,count){const width=Math.min(300,area.width),heigh
 // A local-only child surface; selection identifiers never invoke arbitrary renderer commands.
 function showMacMenu({BrowserWindow,Menu,ipcMain,screen,host,source,items,dark=false,prefs={},onClose=()=>{}}){
  const native=()=>Menu.buildFromTemplate(items).popup({window:host});
- if(!screen?.getCursorScreenPoint||!screen?.getDisplayNearestPoint||!host||host.isDestroyed())return native();
+ if(!host||host.isDestroyed())return;if(!screen?.getCursorScreenPoint||!screen?.getDisplayNearestPoint)return native();
  const {rows,callbacks}=menuModel(items);if(!rows.length)return;
  let child,closed=false,timer,loaded=false,choose;
- const clean=()=>{if(closed)return;closed=true;clearTimeout(timer);ipcMain.removeListener('chanel:mac-menu',choose);onClose();try{if(child&&!child.isDestroyed())child.destroy();}catch{}};
+ const clean=()=>{if(closed)return;closed=true;clearTimeout(timer);if(choose)ipcMain.removeListener('chanel:mac-menu',choose);onClose();try{if(child&&!child.isDestroyed())child.destroy();}catch{}};
  const fallback=()=>{if(closed)return;clean();if(!host.isDestroyed())native();};
  try{
   const point=screen.getCursorScreenPoint(),area=screen.getDisplayNearestPoint(point).workArea;
