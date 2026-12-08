@@ -10,6 +10,17 @@ function allowed(raw){try{const u=new URL(raw);if(u.protocol!=='https:'||u.usern
 // Additional Google resources are frame-only, scoped to an already authorized Google page.
 const googleRoots=new Set(['mail.google.com','chat.google.com','meet.google.com','accounts.google.com','account.google.com','myaccount.google.com','ogs.google.com']);
 function secureURL(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port?u:null;}catch{return null;}}
+// Native Copy buttons: only sanitized writes from the three authorized work portals.
+// Never grant clipboard reads or cross-origin frame access.
+const clipboardWorkHosts=new Set(['cc.exprescredito.com','cc.cashimax.com','cc.rapikredito.com']);
+function allowedClipboardWrite(permission,requester,top,details={}){
+ if(permission!=='clipboard-sanitized-write'||!allowed(top))return false;
+ const u=secureURL(requester),t=secureURL(top);
+ if(!u||!t||!clipboardWorkHosts.has(t.hostname)||u.origin!==t.origin)return false;
+ if(details.requestingUrl){const r=secureURL(details.requestingUrl);if(!r||r.origin!==t.origin||!allowed(details.requestingUrl))return false;}
+ if(details.embeddingOrigin){const e=secureURL(details.embeddingOrigin);if(!e||e.origin!==t.origin)return false;}
+ return true;
+}
 function googleContext(raw){const u=secureURL(raw);return !!u&&googleRoots.has(u.hostname)&&allowed(raw);}
 function googleChatContext(raw){const u=secureURL(raw);return !!u&&['chat.google.com','mail.google.com'].includes(u.hostname)&&allowed(raw);}
 // Workspace network catalog: Google's documented Gmail/Drive/Meet dependencies
@@ -110,4 +121,4 @@ function allowedFrame(raw,topURL){
   if(h==='drive.google.com'&&/^\/(?:file\/d\/[^/]+\/preview|uc)\/?$/.test(u.pathname))return true;
   return false;
 }
-module.exports={sites,allowed,allowedFrame,googleContext,googleChatContext,allowedAuthPopup,allowedStorageAccess,workspaceURL,workspacePopup,popupFrameContext,pdfResource,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
+module.exports={sites,allowed,allowedFrame,googleContext,googleChatContext,allowedAuthPopup,allowedStorageAccess,allowedClipboardWrite,workspaceURL,workspacePopup,popupFrameContext,pdfResource,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};

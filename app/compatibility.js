@@ -19,7 +19,7 @@ function createDiagnostics({limit=40,clock=Date.now}={}){
  const rows=new Map();
  return {record(kind,top,target,code){
   if(!['frame','main','image','xhr','media','object','popup','permission','script','stylesheet','font','webSocket','other'].includes(kind))return;
-  const reason=typeof code==='number'&&Number.isInteger(code)?String(code):typeof code==='string'&&/^(?:net::ERR_[A-Z0-9_]+|POLICY|DENIED|STORAGE_ACCESS_DENIED|TOP_LEVEL_STORAGE_ACCESS_DENIED|ERROR)$/.test(code)?code:'ERROR';
+  const reason=typeof code==='number'&&Number.isInteger(code)?String(code):typeof code==='string'&&/^(?:net::ERR_[A-Z0-9_]+|POLICY|DENIED|STORAGE_ACCESS_DENIED|TOP_LEVEL_STORAGE_ACCESS_DENIED|CLIPBOARD_WRITE_DENIED|ERROR)$/.test(code)?code:'ERROR';
   const source=safeDomain(top),destination=safeDomain(target);
   const key=[kind,source,destination,reason].join(' | ');
   const row=rows.get(key);rows.delete(key);rows.set(key,{kind,source,destination,reason,count:(row?.count||0)+1,time:clock()});
