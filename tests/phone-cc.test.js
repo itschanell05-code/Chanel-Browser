@@ -22,8 +22,8 @@ assert(!c.complete({...d,webContentsId:13,statusCode:200},top));
 assert(c.begin(d,top));
 assert(!c.complete({...d,statusCode:200,fromCache:true},top));
 assert(c.begin(d,top));
-assert(c.complete({...d,statusCode:200},top));
-assert.deepEqual(c.snapshot(12,top),{phone:'5550101234',status:'http-accepted',portal:'Exprescredito'});
+assert(!c.complete({...d,statusCode:200},top));assert.equal(c.snapshot(12,top),null);assert(c.result(12,top,'5550101234',true));
+assert.deepEqual(c.snapshot(12,top),{phone:'5550101234',status:'cc-accepted',portal:'Exprescredito'});
 assert.equal(c.snapshot(13,top),null);
 assert.equal(c.snapshot(12,'https://example.com'),null);
 assert(!c.complete({...d,statusCode:200},top));
@@ -35,8 +35,8 @@ console.log('CC phone: passive exact origin, bounded body, HTTP completion, no c
 assert.equal(ORIGINS.length,3);
 for(const [host,label] of [['cc.exprescredito.com','Exprescredito'],['cc.rapikredito.com','Rapikredito'],['cc.cashimax.com','Cashimax']]){
  const origin='https://'+host, page=origin+'/workbench',request={...d,url:origin+PATH,initiatorOrigin:origin};
- c.clear();assert(c.begin(request,page));assert(c.complete({...request,statusCode:200},page));
- assert.deepEqual(c.snapshot(12,page),{phone:'5550101234',status:'http-accepted',portal:label});
+ c.clear();assert(c.begin(request,page));assert(!c.result(12,page,'5550101234',true));assert(c.complete({...request,statusCode:200},page));
+ assert.deepEqual(c.snapshot(12,page),{phone:'5550101234',status:'cc-accepted',portal:label});
  for(const other of ORIGINS.filter(o=>o!==origin)){
  assert.equal(c.snapshot(12,other+'/workbench'),null);
  assert(!c.begin(request,other+'/workbench'));
@@ -48,3 +48,8 @@ for(const [host,label] of [['cc.exprescredito.com','Exprescredito'],['cc.rapikre
  assert(!c.begin(request,'https://'+host+':444/workbench'));
 }
 console.log('Three exact corporate CC origins; no cross-portal call leakage');
+
+c.clear();assert(c.begin(d,top));assert(!c.result(12,top,'5550101234',false));assert(!c.complete({...d,statusCode:200},top));assert.equal(c.snapshot(12,top),null);
+c.clear();assert(c.begin(d,top));assert(!c.complete({...d,statusCode:200},top));assert(!c.result(12,top,'5550101234',false));assert.equal(c.snapshot(12,top),null);
+c.clear();assert(c.begin(d,top));assert(!c.result(13,top,'5550101234',true));assert(!c.result(12,top,'5550109999',true));assert(!c.complete({...d,statusCode:200},top));assert.equal(c.snapshot(12,top),null);
+console.log('HTTP 200 is not application success; rejected calls never appear');
