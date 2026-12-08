@@ -17,7 +17,7 @@ function safeDomain(raw){
 }
 // Only fixed diagnostic categories are kept; never retain console messages or URL paths.
 function oauthProject(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['chanelproyecciones.space','www.chanelproyecciones.space'].includes(u.hostname);}catch{return false;}}
-function oauthGoogle(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['accounts.google.com','gsi.google.com','consent.google.com','account.google.com','myaccount.google.com'].includes(u.hostname);}catch{return false;}}
+function oauthGoogle(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['accounts.google.com','accounts.google.com.co','gsi.google.com','consent.google.com','account.google.com','myaccount.google.com'].includes(u.hostname);}catch{return false;}}
 function oauthConsole(message){if(typeof message!=='string')return null;
  if(/\bdisallowed_useragent\b/i.test(message))return 'OAUTH_DISALLOWED_USERAGENT';
  if(/\b(?:origin_mismatch|redirect_uri_mismatch)\b/i.test(message))return 'OAUTH_ORIGIN_MISMATCH';
