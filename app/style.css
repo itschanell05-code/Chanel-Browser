@@ -79,3 +79,35 @@ body[data-theme=dark] #addressform:focus-within{box-shadow:0 0 0 2px var(--midni
 body[data-theme=dark] #panel input:not([type=checkbox]):focus{outline-color:var(--midnight-accent)}
 body[data-theme=dark] #panel progress,body[data-theme=dark] input[type=checkbox]{accent-color:var(--midnight-accent)}
 body[data-theme=dark] #updateBadge{background:#20704e!important;color:#fff!important}
+
+/* 0.6.0 — Safari-inspired chrome; keep native work-view geometry at 100/142px. */
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",sans-serif}
+header{background:linear-gradient(180deg,color-mix(in srgb,var(--glass) 72%,var(--bar)),var(--bar));box-shadow:0 1px 0 var(--line)}
+.toolbar{gap:8px}.toolbar .cluster{gap:3px}.toolbar .cluster button,.window button,#new{border-radius:11px}.toolbar .cluster button:hover:not(:disabled){background:color-mix(in srgb,var(--glass) 75%,var(--line))}
+#addressform{max-width:700px;border-radius:12px;height:35px;border-color:var(--line);box-shadow:inset 0 1px 2px #0000000b,0 1px 0 #ffffff40}
+#addressform input{font-size:13px;font-weight:500}
+.address-lock svg,#homeform>span svg,#reload svg,#new svg,.tab-icon svg,.shortcut .mark svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;display:block}
+#reload,#new{display:grid;place-items:center;min-width:29px;padding:0}
+.tabbar{gap:8px;padding-inline:14px}.tab{gap:7px;border-radius:10px;max-width:260px;padding:0 9px;justify-content:flex-start}
+.tab:not(.active){border-color:transparent}.tab.active{background:var(--glass);box-shadow:0 1px 4px #0002,inset 0 1px 0 #ffffff40}
+.tab .name{text-align:left;font-size:12px;min-width:0}.tab-icon{width:17px;height:17px;flex:0 0 17px;display:grid;place-items:center;color:var(--muted);position:relative}
+.tab-icon svg{width:16px;height:16px}.tab-icon[data-glyph=mail]{color:#d85b5b}.tab-icon[data-glyph=chat],.tab-icon[data-glyph=phone]{color:#26956a}.tab-icon[data-glyph=work]{color:var(--accent)}.tab-icon.is-pinned:after{content:'';width:4px;height:4px;border-radius:50%;position:absolute;right:-2px;bottom:-1px;background:var(--accent)}
+.tab-icon.spinning svg{opacity:0}.tab-icon.spinning:before{content:'';position:absolute;inset:1px;border:1.5px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:chanelSpin .65s linear infinite}@keyframes chanelSpin{to{transform:rotate(360deg)}}
+.tab.pinned{justify-content:center}.tab button{border-radius:6px;opacity:.65}.tab.active button,.tab:hover button{opacity:1}
+#home{overflow:auto;scrollbar-width:thin;padding:0 0 90px}#wallpaper{position:fixed;top:100px;pointer-events:none}.finding #wallpaper{top:142px}
+.start{width:min(930px,90vw);margin:clamp(18px,5vh,54px) auto 24px}
+#clock{font-size:clamp(42px,5vw,64px);font-weight:350;letter-spacing:-3px}#homeform{height:47px;max-width:620px;border-radius:16px;margin-bottom:24px}
+#sites{grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}.shortcut{min-height:86px;border-radius:14px}.shortcut .mark{width:52px;height:52px;border-radius:15px}.shortcut .mark svg{width:25px;height:25px;stroke-width:1.5}
+#widgets{margin-top:25px}.widget-heading{margin-bottom:12px}.widget-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.widget{position:relative;min-width:0;min-height:202px;border-radius:22px;padding:16px 18px;background:color-mix(in srgb,var(--base) 62%,var(--glass));border:1px solid var(--line);box-shadow:0 6px 24px #2332460d,inset 0 1px 0 #ffffff35;display:flex;flex-direction:column;gap:5px;color:var(--ink)}
+.widget-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:650;color:var(--muted)}
+#widgetWeekday{color:#c44d6c;font-size:13px;font-weight:600;text-transform:capitalize}#widgetDay{font-size:35px;line-height:1;font-weight:550;letter-spacing:-1px}#widgetMonth{font-size:11px;color:var(--muted);text-transform:capitalize}
+.mini-calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:3px;font-size:10px;text-align:center;line-height:16px}.mini-calendar .weekday{color:var(--muted)}.mini-calendar .today{color:white;background:#b94b71;border-radius:6px;font-weight:700}
+.widget-profile{font-size:23px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:8px}
+.widget-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}.widget-stats div{display:flex;flex-direction:column;gap:2px}.widget-stats strong{font-size:29px;font-weight:500;line-height:1}.widget-stats span,#widgetUpdateStatus{font-size:12px;color:var(--muted)}
+.widget-status-icon img{width:43px;height:43px;object-fit:contain}.widget-status-icon{margin-top:4px}#widgetVersion{font-size:17px;font-weight:600}
+.widget-action{margin-top:auto;display:flex;justify-content:space-between;align-items:center;text-align:left;background:var(--line);padding:7px 10px;border-radius:10px;font-size:12px;font-weight:550;transition:transform 140ms ease,background-color 140ms ease}.widget-action:active{transform:scale(.97)}
+#homeTools{position:relative;bottom:auto;left:auto;transform:none;width:max-content;max-width:90%;margin:20px auto}#customize,.version{position:fixed;z-index:2;bottom:14px}#customize{border-radius:16px}body[data-theme=dark] .widget{background:#242730;color:var(--ink)}body[data-theme=dark] #widgetWeekday{color:#ffa7ae}
+@media(max-width:760px){.widget-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.status-widget{grid-column:1/-1}.toolbar{gap:4px}.toolbar .cluster{gap:1px}}
+@media(max-height:650px){.start{margin-top:14px}#clock{font-size:36px}#homeform{margin-bottom:16px}#widgets{margin-top:16px}}
+@media(prefers-reduced-motion:reduce){.tab-icon.spinning:before,.widget-action{animation:none!important;transition:none!important}}
