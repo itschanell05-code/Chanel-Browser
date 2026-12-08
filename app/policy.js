@@ -36,12 +36,12 @@ function workspaceURL(raw){const u=secureURL(raw);return !!u&&workspaceHost(u.ho
 function workspaceFrameURL(raw){
  const u=secureURL(raw);if(!u||!workspaceHost(u.hostname))return false;
  // Search, YouTube and account checks are not opened as general browsers.
- if(u.hostname==='www.google.com')return /^\/(?:accounts|signin|recaptcha|a|url|gsi|oauth|_/|complete)(?:\/|$)/.test(u.pathname);
+ if(u.hostname==='www.google.com')return /^\/(?:accounts|signin|recaptcha|a|url|gsi|oauth|_|complete)(?:\/|$)/.test(u.pathname);
  if(u.hostname==='accounts.youtube.com')return /^\/accounts\//.test(u.pathname);
  return true;
 }
 const pdfExtension='mhjfbmdgcfjbbpaeojofohoefgiehjai';
-function pdfFrame(raw,top){try{const u=new URL(raw);return googleChatContext(top)&&u.protocol==='chrome-extension:'&&u.hostname===pdfExtension;}catch{return false;}}
+function pdfFrame(raw,top){try{const u=new URL(raw);return googleChatContext(top)&&u.protocol==='chrome-extension:'&&u.hostname===pdfExtension&&!u.username&&!u.password&&!u.port;}catch{return false;}}
 function pdfResource(raw,top,frameURL){
  if(pdfFrame(raw,top))return true;
  if(!pdfFrame(frameURL,top))return false;
@@ -49,6 +49,7 @@ function pdfResource(raw,top,frameURL){
 }
 // A viewer popup may navigate to related viewer endpoints, not the general Drive UI.
 function workspaceViewer(raw){
+ if(typeof raw==='string'&&raw.startsWith('blob:'))return workspaceURL(raw.slice(5));
  const u=secureURL(raw);if(!u)return false;
  const h=u.hostname,path=u.pathname.replace(/^\/u\/\d+(?=\/)/,'').replace(/^\/file\/u\/\d+(?=\/d\/)/,'/file');
  if(['drive.google.com','docs.google.com','sheets.google.com','slides.google.com'].includes(h))
