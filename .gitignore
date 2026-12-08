@@ -6,3 +6,12 @@ dist/
 *.pfx
 *.key
 supabase/.temp/
+
+# Private phone engine and local build outputs; never commit account files or binaries.
+dist-private-phone/
+private-phone/
+InfinitySip/
+InfinitySip-native/
+**/InfinitySip.ini
+**/Contacts.xml
+*.rar

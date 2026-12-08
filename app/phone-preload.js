@@ -1,0 +1,1 @@
+'use strict';const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('phone',{action:a=>ipcRenderer.send('chanel:phone',a),onState:fn=>ipcRenderer.on('chanel:phone-state',(_e,s)=>fn(s))});
