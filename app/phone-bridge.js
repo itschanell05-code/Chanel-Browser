@@ -24,6 +24,8 @@ function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.p
  const ok=await dialog.showMessageBox(host,{type:'question',message:'¿Instalar InfinitySip original sin cuentas ni historial?',detail:'Se comprobarán los 19 archivos mediante SHA-256. No se sustituye una instalación existente.',buttons:['Cancelar','Instalar'],defaultId:0,cancelId:0});
  if(ok.response!==1||ensurePortable()||fs.existsSync(file))return false;
  saveExe(stageEngine(source,dest));return true;}
- return {state,configure,native,activate,importClean};
+ const helper=process.resourcesPath&&fs.existsSync(path.join(process.resourcesPath,'app.asar.unpacked','app','native','ChanelPhoneNative.exe'))?path.join(process.resourcesPath,'app.asar.unpacked','app','native','ChanelPhoneNative.exe'):path.join(__dirname,'native','ChanelPhoneNative.exe');
+ const control=require('./phone-native').createNative({getExe:ensurePortable,helper,platform});
+ return {state,configure,native,activate,importClean,control};
 }
 module.exports={parseIni,createBridge};
