@@ -24,7 +24,13 @@ function allowedFrame(raw,topURL){
   // Google Chat uses changing sandbox hosts for its attachment renderer. These
   // are never added to the address-bar allowlist or the download policy.
   if(googleChatContext(topURL)&&(h==='scf.usercontent.goog'||h==='googleusercontent.com'||h.endsWith('.googleusercontent.com')))return true;
-  if(googleChatContext(topURL)&&['drive.google.com','docs.google.com'].includes(h)&&/^\/(?:file\/d\/[^/]+\/(?:preview|view)|viewer(?:ng)?\/view(?:er)?|viewer(?:ng)?\/preview|embeddedfolderview)\/?$/.test(u.pathname))return true;
+  // The attachment viewer can include an account selector in its path.
+  // Permit only viewer endpoints inside authorized Chat/Gmail, never the Drive UI.
+  if(googleChatContext(topURL)&&['drive.google.com','docs.google.com'].includes(h)){
+    const viewerPath=u.pathname.replace(/^\/u\/\d+(?=\/)/,'').replace(/^\/file\/u\/\d+(?=\/d\/)/,'/file');
+    if(/^\/(?:file\/d\/[A-Za-z0-9_-]+\/(?:preview|view)|viewer(?:ng)?(?:\/(?:view(?:er)?|preview|embed))?|embeddedfolderview)\/?$/.test(viewerPath))return true;
+    if(h==='drive.google.com'&&/^\/(?:uc|thumbnail)\/?$/.test(viewerPath))return true;
+  }
   if(['ogs.google.com','mail-attachment.google.com','chat.googleusercontent.com','drive.usercontent.google.com','ssl.gstatic.com','www.gstatic.com','contacts.google.com','oauthaccountmanager.googleapis.com'].includes(h))return true;
   if(/^(?:lh[0-9]|ci[0-9]|mail-attachment|[a-z0-9-]+-googleusercontent)\.googleusercontent\.com$/.test(h))return true;
   if(/^(?:[a-z0-9-]+\.)?clients[0-9]?\.google\.com$/.test(h))return true;
