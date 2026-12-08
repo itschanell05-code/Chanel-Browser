@@ -1,0 +1,22 @@
+'use strict';
+const path=require('node:path');
+const DURATION=2800,FAILSAFE=5500;
+function startStartup({BrowserWindow,prefs={},mute=false,trace=()=>{},setTimer=setTimeout,clearTimer=clearTimeout}){
+ let window,settled=false,loaded=false,painted=false,started=false,fallback,timer,resolve;
+ const done=new Promise(r=>{resolve=r;});
+ function finish(){if(settled)return;settled=true;clearTimer(fallback);clearTimer(timer);resolve();try{if(window&&!window.isDestroyed())window.destroy();}catch{}}
+ function begin(){if(settled||started||!loaded||!painted)return;started=true;
+  try{window.show();timer=setTimer(finish,DURATION);Promise.resolve(window.webContents.executeJavaScript('window.startChanelIntro()')).catch(e=>{trace('Inicio visual: '+e.message);finish();});}catch(e){trace('Inicio visual: '+e.message);finish();}
+ }
+ try{
+  window=new BrowserWindow({width:760,height:350,center:true,frame:false,resizable:false,maximizable:false,minimizable:false,fullscreenable:false,skipTaskbar:true,alwaysOnTop:true,show:false,backgroundColor:'#080e1b',title:'Chanel Browser',icon:path.join(__dirname,'icon.png'),webPreferences:{...prefs,sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:false,webSecurity:true,webviewTag:false,allowRunningInsecureContent:false,autoplayPolicy:'no-user-gesture-required',partition:'chanel-startup',backgroundThrottling:false}});
+  const wc=window.webContents;
+  wc.on('will-navigate',e=>e.preventDefault());wc.on('will-frame-navigate',e=>e.preventDefault());wc.setWindowOpenHandler(()=>({action:'deny'}));wc.on('will-attach-webview',e=>e.preventDefault());wc.on('render-process-gone',finish);
+  wc.on('before-input-event',(e,input)=>{if(input.type==='keyDown'&&input.key==='Escape'){e.preventDefault();finish();}});
+  window.once('closed',finish);window.once('ready-to-show',()=>{painted=true;begin();});
+  fallback=setTimer(finish,FAILSAFE);
+  Promise.resolve(window.loadFile(path.join(__dirname,'startup.html'),{query:{mute:mute?'1':'0'}})).then(()=>{loaded=true;begin();}).catch(e=>{trace('Inicio visual: '+e.message);finish();});
+ }catch(e){trace('Inicio visual: '+e.message);finish();}
+ return {done,cancel:finish};
+}
+module.exports={startStartup,DURATION,FAILSAFE};
