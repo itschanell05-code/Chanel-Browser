@@ -22,4 +22,24 @@ for(const path of ['/','/drive/u/0/my-drive','/drive/folders/abc','/u/0/drive/my
  assert(!p.allowedFrame('https://drive.google.com'+path,'https://chat.google.com/app'),path);
 }
 for(const url of ['https://drive.google.com.evil.com/u/0/uc','http://drive.google.com/u/0/uc','https://drive.google.com:444/u/0/uc','https://user@drive.google.com/u/0/uc'])assert(!p.allowedFrame(url,'https://chat.google.com/app'),url);
+// Google login auxiliary frames and storage permissions remain scoped.
+const portal='https://cc.exprescredito.com/workbench';
+const account='https://accounts.google.com/v3/signin/challenge/pwd';
+const aux='https://accounts.youtube.com/accounts/CheckConnection';
+for(const u of [aux,'https://www.google.com/accounts/CheckCookie']){
+ assert(p.allowedFrame(u,portal));assert(!p.allowed(u));assert(!p.allowedFrame(u,'https://evil.com'));
+ assert(p.allowedAuthPopup(u,account,portal));assert(!p.allowedAuthPopup(u,portal,portal));assert(!p.allowedAuthPopup(u,account,'https://evil.com'));
+}
+for(const u of ['https://www.youtube.com/watch?v=x','https://accounts.youtube.com/','https://www.google.com/search?q=x','https://accounts.youtube.com.evil.com/accounts/CheckConnection','http://accounts.youtube.com/accounts/CheckConnection']){
+ assert(!p.allowedAuthPopup(u,account,portal));assert(!p.allowedFrame(u,portal));
+}
+assert(p.allowedStorageAccess('storage-access',account,portal,false));
+assert(p.allowedStorageAccess('storage-access','https://drive.google.com','https://chat.google.com/app',false));
+assert(!p.allowedStorageAccess('storage-access','https://drive.google.com',portal,false));
+assert(!p.allowedStorageAccess('storage-access',account,'https://evil.com',false));
+assert(!p.allowedStorageAccess('storage-access',account,portal,true));
+assert(!p.allowedStorageAccess('storage-access',account,portal,undefined));
+assert(!p.allowedStorageAccess('storage-access','https://accounts.google.com.evil.com',portal,false));
+assert(!p.allowedStorageAccess('storage-access',account,portal,false,'https://evil.com'));
+assert(!p.allowedStorageAccess('media',account,portal,false));
 p.apply({domains:['example.com/path/'],screenshots:true,downloads:false,media:false});assert(p.allowed('https://example.com/path/a'));assert(!p.allowed('https://example.com/pathology'));assert(!p.allowed('https://cc.cashimax.com'));assert.throws(()=>p.validate({domains:['*.example.com']}));console.log('Pruebas de política correctas');
