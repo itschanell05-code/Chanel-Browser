@@ -1,0 +1,17 @@
+name: Pruebas del navegador
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['fix/google-chat-drive-preview']
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
