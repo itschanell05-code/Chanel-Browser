@@ -59,4 +59,20 @@ const preview='https://drive.google.com/file/d/abc/view';
 assert(p.workspacePopup(preview,chat));assert(p.workspacePopup('https://drive.usercontent.google.com/a',chat,preview));
 assert(!p.workspacePopup('https://drive.google.com/drive/my-drive',chat,preview));assert(!p.workspacePopup(preview,portal));assert(!p.workspacePopup('https://evil.com/a',chat,preview));
 assert.equal(p.popupFrameContext(preview,chat),chat);
+// Clipboard writes are scoped to same-origin authorized work pages.
+for(const host of ['cc.exprescredito.com','cc.cashimax.com','cc.rapikredito.com']){
+ const origin='https://'+host, page=origin+'/workbench/detail';
+ assert(p.allowedClipboardWrite('clipboard-sanitized-write',origin,page,{isMainFrame:true}));
+ assert(p.allowedClipboardWrite('clipboard-sanitized-write',page,page,{isMainFrame:false,embeddingOrigin:origin}));
+ for(const permission of ['clipboard-read','deprecated-sync-clipboard-read','clipboard-write','media'])assert(!p.allowedClipboardWrite(permission,origin,page));
+ for(const bad of ['https://evil.com','https://'+host+'.evil.com','http://'+host,'https://'+host+':444','https://user@'+host,''])assert(!p.allowedClipboardWrite('clipboard-sanitized-write',bad,page));
+ assert(!p.allowedClipboardWrite('clipboard-sanitized-write',origin,'https://mail.google.com/'));
+ assert(!p.allowedClipboardWrite('clipboard-sanitized-write',origin,page,{embeddingOrigin:'https://evil.com'}));
+ assert(!p.allowedClipboardWrite('clipboard-sanitized-write',origin,page,{requestingUrl:'https://evil.com'}));
+}
+assert(!p.allowedClipboardWrite('clipboard-sanitized-write','https://mail.google.com','https://mail.google.com/'));
+p.apply({domains:['cc.exprescredito.com/workbench/'],screenshots:true,downloads:false,media:false});
+assert(p.allowedClipboardWrite('clipboard-sanitized-write','https://cc.exprescredito.com','https://cc.exprescredito.com/workbench/detail'));
+assert(!p.allowedClipboardWrite('clipboard-sanitized-write','https://cc.exprescredito.com','https://cc.exprescredito.com/other'));
+assert(!p.allowedClipboardWrite('clipboard-sanitized-write','https://cc.cashimax.com','https://cc.cashimax.com/workbench/'));
 p.apply({domains:['example.com/path/'],screenshots:true,downloads:false,media:false});assert(p.allowed('https://example.com/path/a'));assert(!p.allowed('https://example.com/pathology'));assert(!p.allowed('https://cc.cashimax.com'));assert.throws(()=>p.validate({domains:['*.example.com']}));console.log('Pruebas de política correctas');
