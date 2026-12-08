@@ -1,0 +1,33 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080e1b;user-select:none}
+.scene{position:relative;width:100%;height:100%;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 44%,#132c49 0,#0c192b 35%,#080e1b 76%)}
+.ambient{position:absolute;left:50%;top:48%;width:560px;height:260px;margin:-130px -280px;border-radius:50%;background:radial-gradient(ellipse,#3e95ff36 0,#276bd515 40%,transparent 72%);opacity:0;transform:scale(.68);will-change:transform,opacity}
+.ring{position:absolute;left:50%;top:48%;width:170px;height:170px;margin:-85px;border:1px solid #7cc9ff65;border-radius:50%;opacity:0;transform:scale(.55);will-change:transform,opacity}
+.ring2{border-color:#9ae5ff38}
+.brand{position:absolute;left:50%;top:48%;width:480px;height:130px;transform:translate(-50%,-50%)}
+.symbol{position:absolute;left:calc(50% - 58px);top:7px;width:116px;height:116px;opacity:0;transform:translate3d(0,8px,0) scale(.66);will-change:transform,opacity}
+.symbol img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 20px #399cff3b)}
+.wordmask{position:absolute;left:164px;top:29px;width:310px;height:86px;overflow:hidden;opacity:0;will-change:opacity}
+.wordmark{transform:translate3d(-28px,0,0);will-change:transform}
+h1{font-size:38px;line-height:1.12;letter-spacing:-1.65px;font-weight:650;margin:0;white-space:nowrap;color:#f5f9ff}
+h1 span{font-weight:350;color:#c5ddfa}
+p{font-size:10px;font-weight:550;letter-spacing:3.0px;color:#9ab4ce;margin:12px 0 0;white-space:nowrap}
+.baseline{position:absolute;left:50%;bottom:47px;width:100px;height:2px;margin-left:-50px;background:#b6dfff1a;border-radius:2px;overflow:hidden;opacity:0;will-change:opacity}
+.baseline i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3678dd,#a9e8ff);transform:scaleX(0);transform-origin:left;will-change:transform}
+body.play .ambient{animation:ambient 2800ms cubic-bezier(.2,.65,.3,1) both}
+body.play .ring{animation:wave 1150ms 160ms cubic-bezier(.15,.55,.25,1) both}
+body.play .ring2{animation:wave 1250ms 340ms cubic-bezier(.15,.55,.25,1) both}
+body.play .symbol{animation:logo 2800ms linear both}
+body.play .wordmask{animation:reveal 2800ms linear both}
+body.play .wordmark{animation:word 2800ms linear both}
+body.play .baseline{animation:line 2800ms linear both}
+body.play .baseline i{animation:progress 2550ms 100ms cubic-bezier(.2,.7,.3,1) both}
+@keyframes logo{0%{opacity:0;transform:translate3d(0,8px,0) scale(.66)}18%{opacity:1;transform:translate3d(0,0,0) scale(1);animation-timing-function:cubic-bezier(.2,.8,.3,1)}32%{opacity:1;transform:translate3d(0,0,0) scale(1);animation-timing-function:cubic-bezier(.2,.75,.22,1)}58%,87%{opacity:1;transform:translate3d(-148px,0,0) scale(.84)}100%{opacity:0;transform:translate3d(-148px,-3px,0) scale(.82)}}
+@keyframes reveal{0%,38%{opacity:0}60%,87%{opacity:1}100%{opacity:0}}
+@keyframes word{0%,38%{transform:translate3d(-28px,0,0);animation-timing-function:cubic-bezier(.16,1,.3,1)}62%,87%{transform:translate3d(0,0,0)}100%{transform:translate3d(0,-3px,0)}}
+@keyframes ambient{0%{opacity:0;transform:scale(.68)}25%{opacity:1;transform:scale(1)}86%{opacity:.85;transform:scale(1.08)}100%{opacity:0;transform:scale(1.12)}}
+@keyframes wave{0%{opacity:0;transform:scale(.55)}20%{opacity:.75}100%{opacity:0;transform:scale(2.05)}}
+@keyframes line{0%,16%{opacity:0}28%,86%{opacity:1}100%{opacity:0}}
+@keyframes progress{to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){body.play .ambient,body.play .ring,body.play .ring2,body.play .baseline{animation:none;opacity:0}body.play .symbol{animation:none;opacity:1;transform:translate3d(-148px,0,0) scale(.84)}body.play .wordmask{animation:none;opacity:1}body.play .wordmark{animation:none;transform:none}}
