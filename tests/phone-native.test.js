@@ -15,3 +15,5 @@ assert(ACTIONS.has('background'));assert.equal(normalize({available:true,foregro
 assert.equal(normalize({available:true,panelKey:'123:456:789:10'}).panelKey,'123:456:789:10');assert.equal(normalize({available:true,panelKey:'invalid'}).panelKey,'');assert.equal(normalize({available:false,reason:'identify-panel'}).reason,'identify-panel');assert.equal(normalize({available:false,reason:'panel-changed'}).reason,'panel-changed');
 
 assert.equal(normalize({available:true,canDial:true}).canDial,true);assert.equal(normalize({available:true,canDial:'true'}).canDial,false);
+
+const nativeSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'../native/ChanelPhoneNative.cs'),'utf8');assert(nativeSource.includes('WakeForHangup(p,'));assert(nativeSource.includes('SameRoot(original,q)'));assert(nativeSource.includes('SendMessageTimeout(h,0x00F5'));assert(nativeSource.includes('IsWindowVisible(h)'));assert(nativeSource.includes('SetForegroundWindow(p.Root)'));assert(!nativeSource.includes('end.Invoke();'));console.log('Hangup: restore verified window, check native button and dispatch one click');
