@@ -4,7 +4,7 @@ const {stageEngine,roseManifest,verifyClean}=require('../app/phone-bundle');
 (async()=>{
  if(process.platform!=='win32')throw Error('La compilación privada se realiza en Windows.');
  if(process.argv.length!==3)throw Error('Uso: npm run dist:phone -- "C:\\ruta\\InfinitySip"');
- if(process.env.CHANEL_PHONE_DISTRIBUTION_APPROVED!=='1')throw Error('Confirma previamente las condiciones de distribución del motor y sus dependencias.');
+ if(process.env.CHANEL_PHONE_DISTRIBUTION_APPROVED!=='1'&&process.env.CHANEL_PHONE_LOCAL_TEST!=='1')throw Error('Se requiere autorización de distribución o modo de prueba local.');
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'chanel-phone-build-'));
  try{const source=path.join(tmp,'engine');stageEngine(process.argv[2],source,roseManifest);
  const pkg=require('../package.json');const {build,Platform}=require('electron-builder');

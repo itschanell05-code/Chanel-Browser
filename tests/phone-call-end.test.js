@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict'),{observeEnd}=require('../app/phone-call-end');
+const pending={key:'123:456:789:10',deadline:12000,samples:0};
+const idle={available:true,panelKey:pending.key,canHangup:false,status:'online'};
+const active={...idle,canHangup:true,status:'connected'};
+assert.equal(observeEnd(pending,active,500).outcome,'waiting');
+assert.equal(observeEnd(pending,{available:false},500).outcome,'waiting');
+assert.equal(observeEnd(pending,{...idle,panelKey:'another'},500).pending.samples,0);
+assert.equal(observeEnd(pending,{...idle,status:'unknown'},500).pending.samples,0);
+const first=observeEnd(pending,idle,500);assert.equal(first.outcome,'waiting');assert.equal(first.pending.samples,1);
+assert.equal(observeEnd(first.pending,active,700).pending.samples,0);
+assert.equal(observeEnd(first.pending,idle,700).outcome,'ended');
+assert.equal(observeEnd(pending,active,12000).outcome,'timeout');
+console.log('Hangup: no optimistic completion, same panel, two idle samples, timeout retains call');
