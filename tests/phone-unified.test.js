@@ -25,3 +25,5 @@ assert(bridgeSource.includes("spawn(x,minimized?['/minimized']:[]"));assert(brid
 const {configureHookIni,sipHooks}=require('../app/phone-bridge');
 const hooksIni='[Settings]\r\n'+Object.keys(sipHooks).map(k=>k+'=').join('\r\n')+'\r\nAA=1\r\n[Account1]\r\npassword=PRIVATE\r\n';
 const hooked=configureHookIni(Buffer.from(hooksIni),'C:\\local\\sip');assert(hooked);assert(hooked.toString().includes('cmdCallEnd='));assert(hooked.toString().includes('AA=1\r\n[Account1]\r\npassword=PRIVATE'));assert(configureHookIni(hooked,'C:\\local\\sip').equals(hooked));assert.equal(configureHookIni(Buffer.from(hooksIni.replace('cmdCallEnd=','cmdCallEnd=custom.exe')),'C:\\local\\sip'),null);
+
+const partialHooks=configureHookIni(Buffer.from('[Settings]\r\nAA=1\r\n[Account1]\r\npassword=PRIVATE\r\n'),'C:\\local\\sip');assert(partialHooks);for(const k of Object.keys(sipHooks))assert(partialHooks.toString().includes(k+'='));assert(partialHooks.toString().includes('AA=1\r\n[Account1]\r\npassword=PRIVATE'));assert(configureHookIni(partialHooks,'C:\\local\\sip').equals(partialHooks));
