@@ -17,7 +17,7 @@ function editActions(p={}){
  if(editable&&f.canDelete===true)out.push(['Eliminar','delete']);
  if(f.canSelectAll===true)out.push(['Seleccionar todo','selectAll']);
  // Only the actual loaded image in the native context, never a network fetch or hidden data.
- if(!password&&p.mediaType==='image'&&p.hasImageContents===true&&p.mediaFlags?.canSave===true&&Number.isInteger(p.x)&&Number.isInteger(p.y))out.push(['Copiar imagen','copyImageAt']);
+ if(!password&&(p.mediaType==='image'||p.mediaType==='canvas')&&p.hasImageContents===true&&Number.isInteger(p.x)&&Number.isInteger(p.y))out.push(['Copiar imagen','copyImageAt']);
  return out;
 }
 const CURSORS={
