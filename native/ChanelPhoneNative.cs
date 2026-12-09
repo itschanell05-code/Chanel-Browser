@@ -24,6 +24,7 @@ internal static class NativePhone {
  [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")] static extern IntPtr SendText(IntPtr h,uint msg,IntPtr w,string l,uint flags,uint timeout,out IntPtr result);
  [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")] static extern IntPtr ReadText(IntPtr h,uint msg,IntPtr w,StringBuilder l,uint flags,uint timeout,out IntPtr result);
  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+ [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h,uint command);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder s,int n);
  [DllImport("user32.dll",SetLastError=true)] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int cx,int cy,uint flags);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -59,7 +60,7 @@ internal static class NativePhone {
  static bool ForegroundNative(Panel p){uint pid;GetWindowThreadProcessId(GetForegroundWindow(),out pid);return pid==(uint)p.Pid;}
  // Keep the verified main window in the tray; do not terminate the process.
  static bool Background(Panel p){
-  if(!SameOwner(p.Root,p.Pid)||!MainPanel(p))return false;
+  if(!SameOwner(p.Root,p.Pid)||!MainPanel(p)||ConfigurationOpen(p))return false;
   var f=new FlashInfo{size=(uint)Marshal.SizeOf(typeof(FlashInfo)),hwnd=p.Root,flags=0};FlashWindowEx(ref f);
   if(!IsWindowVisible(p.Root))return true;
   ShowWindowAsync(p.Root,0);
@@ -137,6 +138,7 @@ internal static class NativePhone {
   var b=new Panel{Pid=1,Root=new IntPtr(10),Key="1:123:10:21"};
   var wrong=new Panel{Pid=1,Root=new IntPtr(10),Key="1:456:10:21"};
   if(!SameRoot(a,b)||SameRoot(a,wrong))return 10;
+  if(Encoding.Unicode.GetString(HangupPayload())!="/hangupall\0"||HangupPayload().Length!=22)return 11;
   Console.WriteLine("Phone selection and manual number regression tests passed");return 0;
  }
  static object Pattern(Panel p,int id,AutomationPattern pattern){try{IntPtr h;if(!p.Controls.TryGetValue(id,out h)||!IsWindowEnabled(h)||!VisibleWithin(h,p.Root))return null;object o;return AutomationElement.FromHandle(h).TryGetCurrentPattern(pattern,out o)?o:null;}catch{return null;}}
@@ -149,6 +151,29 @@ internal static class NativePhone {
  static bool SameProcess(Panel a,Panel b){return a.Pid==b.Pid&&String.Join(":",a.Key.Split(':').Take(2))==String.Join(":",b.Key.Split(':').Take(2));}
  // Never restore or activate a window for a call action.
  static bool ClickEnd(Panel p){IntPtr h;return EndButton(p)&&p.Controls.TryGetValue(1055,out h)&&NotifyButton(p,h,1055);}
+ [StructLayout(LayoutKind.Sequential)] struct CopyData {public IntPtr Kind;public int Bytes;public IntPtr Data;}
+ static byte[] HangupPayload(){return Encoding.Unicode.GetBytes("/hangupall\0");}
+ // MicroSIP command forwarding: dwData=1, null-terminated UTF-16 command.
+ // Send only to the verified, selected process; do not start another executable or activate a window.
+ static bool SendHangupCommand(Panel p,List<Panel> all,string target){
+  if(p.External)return false;
+  using(var proc=Process.GetProcessById(p.Pid)){if(!Exact(proc,target))return false;}
+  var roots=all.Where(q=>SameProcess(p,q)&&MainPanel(q)).Select(q=>q.Root).Distinct().ToList();
+  if(roots.Count!=1||!SameOwner(roots[0],p.Pid))return false;
+  byte[] bytes=HangupPayload();IntPtr payload=Marshal.AllocHGlobal(bytes.Length),header=IntPtr.Zero,result;
+  try{
+   Marshal.Copy(bytes,0,payload,bytes.Length);
+   var cd=new CopyData{Kind=new IntPtr(1),Bytes=bytes.Length,Data=payload};
+   header=Marshal.AllocHGlobal(Marshal.SizeOf(typeof(CopyData)));
+   Marshal.StructureToPtr(cd,header,false);
+   // A zero receiver result is valid; only the SendMessageTimeout transport result is tested.
+   return SendMessageTimeout(roots[0],0x004A,IntPtr.Zero,header,2,2000,out result)!=IntPtr.Zero;
+  }finally{if(header!=IntPtr.Zero)Marshal.FreeHGlobal(header);Marshal.FreeHGlobal(payload);}
+ }
+ static bool ConfigurationOpen(Panel p){
+  if(!IsWindowEnabled(p.Root))return true;
+  return Windows(p.Pid,IntPtr.Zero).Any(h=>h!=p.Root&&IsWindowVisible(h)&&ClassName(h)=="#32770"&&GetWindow(h,4)==p.Root);
+ }
  static int? Level(Panel p,int id){try{var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)return null;var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)return null;return (int)Math.Round(v.Value);}catch{return null;}}
  static bool? Mute(Panel p,int id){try{var x=Pattern(p,id,TogglePattern.Pattern) as TogglePattern;if(x==null||x.Current.ToggleState==ToggleState.Indeterminate)return null;return x.Current.ToggleState==ToggleState.On;}catch{return null;}}
  static void Step(Panel p,int id,int delta){var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)throw new InvalidOperationException();var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)throw new InvalidOperationException();int desired=(int)Math.Round(Math.Max(0,Math.Min(100,v.Value+delta)));IntPtr result;uint pid;IntPtr hwnd=p.Controls[id];GetWindowThreadProcessId(hwnd,out pid);if(pid!=(uint)p.Pid||SendMessageTimeout(hwnd,1024+34,IntPtr.Zero,new IntPtr(desired),2,800,out result)==IntPtr.Zero)throw new InvalidOperationException();}
@@ -175,14 +200,21 @@ internal static class NativePhone {
     case "state":break;
     case "identify":break;
     case "dial":Dial(p,Console.ReadLine());break;
-    case "show":if(!ShowWindowAsync(p.Root,9))throw new InvalidOperationException();break;
+    case "show":
+     ShowWindowAsync(p.Root,9);
+     actionOk=false;
+     for(int i=0;i<15;i++){if(IsWindowVisible(p.Root)||ConfigurationOpen(p)){actionOk=true;break;}System.Threading.Thread.Sleep(100);}
+     break;
     case "background":if(!p.External||approvedPid==p.Pid)backgroundOk=Background(p);break;
     case "hangup":
      actionOk=false;
      if(EndConfirmed(p)){actionOk=true;break;}
-     if(!ClickEnd(p))break;
+     // The integrated engine handles hangup in its own command dispatcher.
+     // External linked installations retain the existing per-button path.
+     if(args[3]=="selected"&&!p.External){if(!SendHangupCommand(p,all,target))break;}
+     else if(!ClickEnd(p))break;
      int idleCount=0;
-     for(int i=0;i<12;i++){
+     for(int i=0;i<24;i++){
       System.Threading.Thread.Sleep(125);
       var next=SelectBackground(Panels(args[3]=="selected"?target:null,false),p.Key,args[3]=="selected");
       if(next.Count!=1||!SameProcess(p,next[0])){idleCount=0;continue;}
@@ -199,7 +231,7 @@ internal static class NativePhone {
     default:throw new ArgumentException();
    }
    // Visibility is managed separately by the browser.
-   Print(new{available=true,panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),windowVisible=IsWindowVisible(p.Root),backgroundOk=backgroundOk,status=Status(p),canHangup=EndButton(p),canDial=CanDial(p,Status(p))&&!EndButton(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=actionOk});return 0;
+   Print(new{available=true,panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),windowVisible=IsWindowVisible(p.Root),configurationOpen=ConfigurationOpen(p),backgroundOk=backgroundOk,status=Status(p),canHangup=EndButton(p),canDial=CanDial(p,Status(p))&&!EndButton(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=actionOk});return 0;
   }catch{Print(new{available=false,reason="native-unavailable"});return 1;}
  }
 }
