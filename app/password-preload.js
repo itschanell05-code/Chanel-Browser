@@ -85,7 +85,7 @@ if(process.isMainFrame){
   try{
    const start=await ipcRenderer.invoke('ne:reference-copy','begin',{rows:data});if(start?.error)throw Error(start.error);if(start?.disabled)throw Error('La función no está disponible en esta pestaña.');if(!start?.ticket)throw Error('No se inició la copia.');ticket=start.ticket;
    for(let i=0;i<2;i++){
-    verify();notify(i===0?'Copiando titular…':'Copiando primera referencia…',0);
+    verify();notify(i===0?'Copiando titular…':'Titular verificado. Copiando primera referencia…',0);
     await call('prepare',{index:i});
     const b=verify()[i].querySelector(BTN);if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')throw Error('Botón de copia no disponible en fila '+(i+1)+'.');
     if(!await pressCopy(snapshot,i,url))throw Error('El botón de copia de la fila '+(i+1)+' cambió o no está disponible.');
