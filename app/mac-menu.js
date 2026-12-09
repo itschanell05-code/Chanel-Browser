@@ -1,7 +1,7 @@
 'use strict';
 const path=require('node:path');
 function menuModel(items){const callbacks=new Map();let seq=0;const visit=list=>list.map(item=>{if(item.type==='separator')return {separator:true};const id=++seq;if(typeof item.click==='function'&&item.enabled!==false)callbacks.set(id,item.click);return {id,label:String(item.label||'').slice(0,120),enabled:item.enabled!==false,children:Array.isArray(item.submenu)?visit(item.submenu):undefined};});return {rows:visit(items),callbacks};}
-function menuBounds(point,area,count){const width=Math.min(300,area.width),height=Math.min(Math.max(100,count*32+18),420,area.height);return {x:Math.max(area.x,Math.min(point.x,area.x+area.width-width)),y:Math.max(area.y,Math.min(point.y,area.y+area.height-height)),width,height};}
+function menuBounds(point,area,count){const width=Math.min(220,area.width),height=Math.min(Math.max(36,count*25+12),320,area.height);return {x:Math.max(area.x,Math.min(point.x,area.x+area.width-width)),y:Math.max(area.y,Math.min(point.y,area.y+area.height-height)),width,height};}
 // A local-only child surface; selection identifiers never invoke arbitrary renderer commands.
 function showMacMenu({BrowserWindow,Menu,ipcMain,screen,host,source,items,dark=false,prefs={},onClose=()=>{}}){
  const native=()=>Menu.buildFromTemplate(items).popup({window:host});
