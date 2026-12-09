@@ -21,3 +21,5 @@ const nativeSource=require('node:fs').readFileSync(require('node:path').join(__d
 assert(nativeSource.includes('SendHangupCommand(p,all,target,out hangupDiagnostic)'));assert(nativeSource.includes('SendMessageTimeout(roots[0],0x004A'));assert(nativeSource.includes('Kind=new IntPtr(1)'));assert(nativeSource.includes('HangupPayload()'));assert(nativeSource.includes('ConfigurationOpen(p)'));assert.equal(normalize({available:true,configurationOpen:true}).configurationOpen,true);
 
 assert(nativeSource.includes('ClassName(h)=="SIP"&&GetWindow(h,4)==IntPtr.Zero'));assert.equal(normalize({available:true,hangupDiagnostic:'SIP-SIN-CONFIRMAR'}).hangupDiagnostic,'SIP-SIN-CONFIRMAR');assert.equal(normalize({available:true,hangupDiagnostic:'PRIVATE'}).hangupDiagnostic,'');
+
+assert(nativeSource.includes('RecoverIdleControls(p,target)'));assert(nativeSource.includes('FinishedEvents(events)'));assert(nativeSource.includes('!EmptyDialer(p)'));assert(nativeSource.includes('ShowWindowAsync(end,0);ShowWindowAsync(call,8)'));assert.equal(normalize({available:true,eventKind:'end',eventIdle:true,eventAt:123}).eventIdle,true);
