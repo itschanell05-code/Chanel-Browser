@@ -26,6 +26,7 @@ function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.p
  saveExe(stageEngine(source,dest));return true;}
  const helper=process.resourcesPath&&fs.existsSync(path.join(process.resourcesPath,'app.asar.unpacked','app','native','ChanelPhoneNative.exe'))?path.join(process.resourcesPath,'app.asar.unpacked','app','native','ChanelPhoneNative.exe'):path.join(__dirname,'native','ChanelPhoneNative.exe');
  const control=require('./phone-native').createNative({getExe:ensurePortable,helper,platform});
- return {state,configure,native,activate,importClean,control};
+ async function confirmExternal(){const r=await dialog.showMessageBox(host,{type:'question',message:'¿Controlar el InfinitySip original que está abierto?',detail:'Hay otra copia verificada del teléfono en esta sesión de Windows. Confirma que corresponde a tu llamada. No se cambiarán cuentas ni servidores.',buttons:['Cancelar','Usar teléfono abierto'],defaultId:0,cancelId:0});return r.response===1;}
+ return {state,configure,native,activate,importClean,control,confirmExternal};
 }
 module.exports={parseIni,createBridge};
