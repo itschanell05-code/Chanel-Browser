@@ -37,6 +37,59 @@ internal static class NativePhone {
  static bool ValidNumber(string number){return Regex.IsMatch(number??"",@"^\+?[0-9]{6,15}$");}
  static bool CanDial(Panel p,string status){return p.Full&&!p.Active&&(status=="online"||status=="registered"||status=="ready")&&Sibling(p,1078,"ComboBox")!=IntPtr.Zero&&Sibling(p,1022,"Button")!=IntPtr.Zero;}
  static bool SameOwner(IntPtr h,int pid){uint p;GetWindowThreadProcessId(h,out p);return h!=IntPtr.Zero&&p==(uint)pid;}
+ static readonly string[] HookNames={"ChanelSipEventOutgoing","ChanelSipEventIncoming","ChanelSipEventRing","ChanelSipEventStart","ChanelSipEventEnd"};
+ static readonly string[] HookKinds={"outgoing","incoming","ring","start","end"};
+ static string ProcessIdentity(Process p){return p.Id.ToString()+":"+p.StartTime.ToUniversalTime().Ticks.ToString();}
+ static string CallerKey(string s){var m=Regex.Match(s??"", @"^(?:sips?:)?(\+?[0-9]{6,15})(?:@[^;\s]+)?$",RegexOptions.IgnoreCase);if(!m.Success)return "";using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(m.Groups[1].Value.TrimStart('+')))).Replace("-","").ToLowerInvariant();}
+ static int RecordHook(string[] args,int kind){
+  string dir=AppDomain.CurrentDomain.BaseDirectory,target=Path.Combine(dir,"InfinitySip.exe");
+  var matches=Process.GetProcessesByName("InfinitySip").Where(q=>Exact(q,target)).ToList();
+  try{
+   if(matches.Count!=1||args.Length!=1)return 0;
+   string key=CallerKey(args[0]);if(key.Length==0)return 0;
+   string identity=ProcessIdentity(matches[0]);
+   string events=Path.Combine(dir,"ChanelSip-events");Directory.CreateDirectory(events);
+   if((File.GetAttributes(events)&FileAttributes.ReparsePoint)!=0)return 1;
+   string file=Path.Combine(events,DateTime.UtcNow.Ticks.ToString("D19")+"-"+Guid.NewGuid().ToString("N"));
+   File.WriteAllText(file+".tmp",identity+"|"+HookKinds[kind]+"|"+key,Encoding.ASCII);
+   File.Move(file+".tmp",file+".evt");
+   foreach(var old in Directory.GetFiles(events,"*.evt").OrderByDescending(x=>x).Skip(128))try{File.Delete(old);}catch{}
+   return 0;
+  }finally{foreach(var proc in matches)proc.Dispose();}
+ }
+ sealed class CallEvent {public long Time;public string Kind,Caller;}
+ static List<CallEvent> ReadEvents(Panel p,string target){
+  var result=new List<CallEvent>();try{
+   var dir=Path.Combine(Path.GetDirectoryName(target),"ChanelSip-events");if(!Directory.Exists(dir)||(File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)return result;
+   string key=String.Join(":",p.Key.Split(':').Take(2));
+   foreach(var file in Directory.GetFiles(dir,"*.evt").OrderByDescending(x=>x).Take(128)){
+    long ticks;var name=Path.GetFileName(file);
+    if(!Int64.TryParse(name.Split('-')[0],out ticks)||ticks<DateTime.UtcNow.AddHours(-12).Ticks||ticks>DateTime.UtcNow.AddSeconds(2).Ticks)continue;
+    var info=new FileInfo(file);if(info.Length>256||(info.Attributes&FileAttributes.ReparsePoint)!=0)continue;
+    var a=File.ReadAllText(file,Encoding.ASCII).Split('|');
+    if(a.Length==3&&a[0]==key&&HookKinds.Contains(a[1])&&Regex.IsMatch(a[2],"^[a-f0-9]{64}$"))result.Add(new CallEvent{Time=ticks,Kind=a[1],Caller=a[2]});
+   }
+  }catch{return new List<CallEvent>();}
+  return result.OrderBy(x=>x.Time).ToList();
+ }
+ static bool FinishedEvents(List<CallEvent> events){
+  if(events.Count==0||events.Last().Kind!="end")return false;
+  var pending=new HashSet<string>();foreach(var e in events){if(e.Kind=="end")pending.Remove(e.Caller);else pending.Add(e.Caller);}
+  return pending.Count==0&&events.Any(e=>e.Kind!="end"&&e.Caller==events.Last().Caller);
+ }
+ static bool IdleStatus(string status){return status=="online"||status=="registered"||status=="ready"||status=="offline"||status=="unregistered"||status=="disconnected";}
+ static IntPtr AnySibling(Panel p,int id,string cls){IntPtr end;if(!p.Controls.TryGetValue(1055,out end))return IntPtr.Zero;var a=p.Children.Where(h=>GetParent(h)==GetParent(end)&&GetDlgCtrlID(h)==id&&ClassName(h)==cls&&SameOwner(h,p.Pid)).ToList();return a.Count==1?a[0]:IntPtr.Zero;}
+ static bool EmptyDialer(Panel p){var combo=AnySibling(p,1078,"ComboBox");if(combo==IntPtr.Zero)return false;var ed=Windows(p.Pid,combo).Where(h=>ClassName(h)=="Edit").ToList();if(ed.Count!=1)return false;IntPtr r;var text=new StringBuilder(64);return ReadText(ed[0],0x000D,new IntPtr(text.Capacity),text,2,600,out r)!=IntPtr.Zero&&text.Length==0;}
+ static bool RecoverIdleControls(Panel p,string target){
+  if(!MainPanel(p)||ConfigurationOpen(p)||!IdleStatus(Status(p))||!EmptyDialer(p)||!EndButton(p))return false;
+  // Only repair the local dialer's visibility after a matching engine callback, never from a timer or from command delivery.
+  var events=ReadEvents(p,target);if(!FinishedEvents(events)||DateTime.UtcNow.Ticks-events.Last().Time<TimeSpan.FromMilliseconds(800).Ticks||DateTime.UtcNow.Ticks-events.Last().Time>TimeSpan.FromMinutes(2).Ticks)return false;
+  var call=AnySibling(p,1022,"Button");IntPtr end;if(call==IntPtr.Zero||!p.Controls.TryGetValue(1055,out end))return false;
+  // Do not reveal the main window; only repair its two child controls.
+  ShowWindowAsync(end,0);ShowWindowAsync(call,8);
+  for(int i=0;i<5;i++){System.Threading.Thread.Sleep(50);if(!EndButton(p)&&VisibleWithin(call,p.Root)){p.Active=false;return true;}}
+  return false;
+ }
  static bool EndButton(Panel p){IntPtr h;return p.Controls.TryGetValue(1055,out h)&&SameOwner(h,p.Pid)&&IsWindowEnabled(h)&&VisibleWithin(h,p.Root)&&ClassName(h)=="Button";}
  // MFC receives BN_CLICKED via WM_COMMAND without activating the main window.
  static bool NotifyButton(Panel p,IntPtr button,int id){
@@ -139,7 +192,10 @@ internal static class NativePhone {
   var wrong=new Panel{Pid=1,Root=new IntPtr(10),Key="1:456:10:21"};
   if(!SameRoot(a,b)||SameRoot(a,wrong))return 10;
   if(Encoding.Unicode.GetString(HangupPayload())!="/hangupall\0"||HangupPayload().Length!=22)return 11;
-  Console.WriteLine("Phone selection and manual number regression tests passed");return 0;
+  var ev=new List<CallEvent>{new CallEvent{Kind="start",Caller="a"},new CallEvent{Kind="end",Caller="a"}};
+  if(!FinishedEvents(ev))return 12;ev.Add(new CallEvent{Kind="incoming",Caller="b"});if(FinishedEvents(ev))return 13;ev.Add(new CallEvent{Kind="end",Caller="a"});if(FinishedEvents(ev))return 14;
+  if(CallerKey("+5550101234")!=CallerKey("sip:5550101234@example.test")||CallerKey("invalid")!="")return 15;
+  Console.WriteLine("Phone selection, event isolation and manual number regression tests passed");return 0;
  }
  static object Pattern(Panel p,int id,AutomationPattern pattern){try{IntPtr h;if(!p.Controls.TryGetValue(id,out h)||!IsWindowEnabled(h)||!VisibleWithin(h,p.Root))return null;object o;return AutomationElement.FromHandle(h).TryGetCurrentPattern(pattern,out o)?o:null;}catch{return null;}}
  static string Status(Panel p){var states=new HashSet<string>();Action<string> add=s=>{var m=Regex.Match(s??"",@"^\s*(Connected|Calling|Online|Offline|Ringing|Disconnected|Connecting|Registered|Unregistered|Ready|Busy)\b",RegexOptions.IgnoreCase);if(m.Success)states.Add(m.Groups[1].Value.ToLowerInvariant());};
@@ -185,6 +241,7 @@ internal static class NativePhone {
  static void Print(object data){Console.WriteLine(new JavaScriptSerializer().Serialize(data));}
  [MTAThread] static int Main(string[] args){
   try{
+   int hook=Array.IndexOf(HookNames,Path.GetFileNameWithoutExtension(System.Reflection.Assembly.GetExecutingAssembly().Location));if(hook>=0)return RecordHook(args,hook);
    if(args.Length==1&&args[0]=="--self-test")return SelfTest();
    if(args.Length!=5)throw new ArgumentException();string target=Path.GetFullPath(args[0]);if(!String.Equals(Path.GetFileName(target),"InfinitySip.exe",StringComparison.OrdinalIgnoreCase))throw new ArgumentException();
    string action=args[1];int approvedPid=0;Int32.TryParse(args[2],out approvedPid);
@@ -201,7 +258,7 @@ internal static class NativePhone {
    if(action!="state"&&action!="background"&&action!="identify"&&p.External&&approvedPid!=p.Pid){Print(new{available=false,reason="external-confirmation"});return 0;}
    bool backgroundOk=false,actionOk=true;string hangupDiagnostic="";
    switch(action){
-    case "state":break;
+    case "state":if(args[3]=="selected"&&!p.External)RecoverIdleControls(p,target);break;
     case "identify":break;
     case "dial":Dial(p,Console.ReadLine());break;
     case "show":
@@ -223,6 +280,7 @@ internal static class NativePhone {
       var next=SelectBackground(Panels(args[3]=="selected"?target:null,false),p.Key,args[3]=="selected");
       if(next.Count!=1||!SameProcess(p,next[0])){idleCount=0;continue;}
       var updated=next[0];updated.External=p.External;p=updated;
+      if(args[3]=="selected"&&!p.External)RecoverIdleControls(p,target);
       if(EndConfirmed(p)){if(++idleCount>=2){actionOk=true;hangupDiagnostic="SIP-FINALIZADO";break;}}else idleCount=0;
      }
      if(!actionOk&&hangupDiagnostic=="SIP-RECIBIDO")hangupDiagnostic="SIP-SIN-CONFIRMAR";
@@ -236,7 +294,9 @@ internal static class NativePhone {
     default:throw new ArgumentException();
    }
    // Visibility is managed separately by the browser.
-   Print(new{available=true,panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),windowVisible=IsWindowVisible(p.Root),configurationOpen=ConfigurationOpen(p),backgroundOk=backgroundOk,status=Status(p),canHangup=EndButton(p),canDial=CanDial(p,Status(p))&&!EndButton(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),hangupDiagnostic=hangupDiagnostic,actionOk=actionOk});return 0;
+   var callEvents=args[3]=="selected"&&!p.External?ReadEvents(p,target):new List<CallEvent>();
+   var lastEvent=callEvents.LastOrDefault();
+   Print(new{available=true,eventKind=lastEvent==null?"":lastEvent.Kind,eventAt=lastEvent==null?0:(lastEvent.Time-621355968000000000L)/10000,eventCaller=lastEvent==null?"":lastEvent.Caller,eventIdle=FinishedEvents(callEvents),panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),windowVisible=IsWindowVisible(p.Root),configurationOpen=ConfigurationOpen(p),backgroundOk=backgroundOk,status=Status(p),canHangup=EndButton(p),canDial=CanDial(p,Status(p))&&!EndButton(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),hangupDiagnostic=hangupDiagnostic,actionOk=actionOk});return 0;
   }catch{Print(new{available=false,reason="native-unavailable"});return 1;}
  }
 }
