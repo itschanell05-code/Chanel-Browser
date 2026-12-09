@@ -44,7 +44,7 @@ internal static class NativePhone {
  sealed class Panel{public IntPtr Root;public Dictionary<int,IntPtr> Controls;public List<IntPtr> Children;public int Pid;public bool External;public bool Visible,Active,Full;public string Key;}
  static List<Panel> Panels(string target,bool external){
   var result=new List<Panel>();
-  foreach(var p in Process.GetProcessesByName("InfinitySip"))using(p){if(!Exact(p,target))continue;
+  foreach(var p in Process.GetProcessesByName("InfinitySip"))using(p){if(!Exact(p,target))continue;long started;try{started=p.StartTime.ToUniversalTime().Ticks;}catch{continue;}
    foreach(var root in Windows(p.Id,IntPtr.Zero)){
     var children=Windows(p.Id,root);
     foreach(var g in children.Where(h=>Ids.Contains(GetDlgCtrlID(h))).GroupBy(GetParent)){
@@ -55,7 +55,7 @@ internal static class NativePhone {
      var map=a.ToDictionary(GetDlgCtrlID,h=>h);
      if(map.Any(x=>ClassName(x.Value)!=(x.Key>=1143?"msctls_trackbar32":"Button")))continue;
      if(!endVisible&&(!full||!VisibleWithin(map[1018],root)||!VisibleWithin(map[1019],root)))continue;
-     var panel=new Panel{Root=root,Controls=map,Children=children,Pid=p.Id,External=external,Visible=IsWindowVisible(root),Full=full,Key=p.Id.ToString()+":"+p.StartTime.ToUniversalTime().Ticks.ToString()+":"+root.ToInt64().ToString()+":"+g.Key.ToInt64().ToString()};panel.Active=Pattern(panel,1055,InvokePattern.Pattern)!=null;result.Add(panel);
+     var panel=new Panel{Root=root,Controls=map,Children=children,Pid=p.Id,External=external,Visible=IsWindowVisible(root),Full=full,Key=p.Id.ToString()+":"+started.ToString()+":"+root.ToInt64().ToString()+":"+g.Key.ToInt64().ToString()};panel.Active=Pattern(panel,1055,InvokePattern.Pattern)!=null;result.Add(panel);
     }
    }
   }return result;

@@ -8,3 +8,6 @@ const root=path.resolve(__dirname,'..'),dest=path.join(root,'app','native','Chan
 fs.mkdirSync(path.dirname(dest),{recursive:true});
 const r=spawnSync(path.join(fx,'csc.exe'),['/nologo','/target:exe','/platform:anycpu','/out:'+dest,...['UIAutomationClient.dll','UIAutomationTypes.dll','WindowsBase.dll'].map(n=>'/reference:'+path.join(fx,'WPF',n)),'/reference:System.Web.Extensions.dll',path.join(root,'native','ChanelPhoneNative.cs')],{stdio:'inherit',shell:false});
 if(r.error||r.status!==0||!fs.existsSync(dest))throw Error('Native phone compilation failed');
+
+const regression=spawnSync(dest,['--self-test'],{stdio:'inherit',shell:false,windowsHide:true,timeout:10000});
+if(regression.error||regression.status!==0)throw Error('Native phone selection regression failed');
