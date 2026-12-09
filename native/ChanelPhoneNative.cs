@@ -81,8 +81,10 @@ internal static class NativePhone {
  static bool IdleStatus(string status){return status=="online"||status=="registered"||status=="ready"||status=="offline"||status=="unregistered"||status=="disconnected";}
  static IntPtr AnySibling(Panel p,int id,string cls){IntPtr end;if(!p.Controls.TryGetValue(1055,out end))return IntPtr.Zero;var a=p.Children.Where(h=>GetParent(h)==GetParent(end)&&GetDlgCtrlID(h)==id&&ClassName(h)==cls&&SameOwner(h,p.Pid)).ToList();return a.Count==1?a[0]:IntPtr.Zero;}
  static bool EmptyDialer(Panel p){var combo=AnySibling(p,1078,"ComboBox");if(combo==IntPtr.Zero)return false;var ed=Windows(p.Pid,combo).Where(h=>ClassName(h)=="Edit").ToList();if(ed.Count!=1)return false;IntPtr r;var text=new StringBuilder(64);return ReadText(ed[0],0x000D,new IntPtr(text.Capacity),text,2,600,out r)!=IntPtr.Zero&&text.Length==0;}
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern uint GetPrivateProfileInt(string section,string key,int defaultValue,string file);
+ static bool SingleMode(string target){return GetPrivateProfileInt("Settings","singleMode",0,Path.Combine(Path.GetDirectoryName(target),"InfinitySip.ini"))==1;}
  static bool RecoverIdleControls(Panel p,string target){
-  if(!MainPanel(p)||ConfigurationOpen(p)||!IdleStatus(Status(p))||!EmptyDialer(p)||!EndButton(p))return false;
+  if(!SingleMode(target)||!MainPanel(p)||ConfigurationOpen(p)||!IdleStatus(Status(p))||!EmptyDialer(p)||!EndButton(p))return false;
   // Only repair the local dialer's visibility after a matching engine callback, never from a timer or from command delivery.
   var events=ReadEvents(p,target);if(!FinishedEvents(events)||DateTime.UtcNow.Ticks-events.Last().Time<TimeSpan.FromMilliseconds(800).Ticks||DateTime.UtcNow.Ticks-events.Last().Time>TimeSpan.FromSeconds(12).Ticks)return false;
   var call=AnySibling(p,1022,"Button");IntPtr end;if(call==IntPtr.Zero||!p.Controls.TryGetValue(1055,out end))return false;
@@ -301,7 +303,7 @@ internal static class NativePhone {
    // Visibility is managed separately by the browser.
    var callEvents=args[3]=="selected"&&!p.External?ReadEvents(p,target):new List<CallEvent>();
    var lastEvent=callEvents.LastOrDefault();
-   Print(new{available=true,eventKind=lastEvent==null?"":lastEvent.Kind,eventAt=lastEvent==null?0:(lastEvent.Time-621355968000000000L)/10000,eventCaller=lastEvent==null?"":lastEvent.Caller,eventIdle=FinishedEvents(callEvents),panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),windowVisible=IsWindowVisible(p.Root),configurationOpen=ConfigurationOpen(p),backgroundOk=backgroundOk,status=Status(p),canHangup=EndButton(p),canDial=CanDial(p,Status(p))&&!EndButton(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),hangupDiagnostic=hangupDiagnostic,actionOk=actionOk});return 0;
+   Print(new{available=true,eventKind=lastEvent==null?"":lastEvent.Kind,eventAt=lastEvent==null?0:(lastEvent.Time-621355968000000000L)/10000,eventCaller=lastEvent==null?"":lastEvent.Caller,eventIdle=args[3]=="selected"&&!p.External&&SingleMode(target)&&FinishedEvents(callEvents),panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),windowVisible=IsWindowVisible(p.Root),configurationOpen=ConfigurationOpen(p),backgroundOk=backgroundOk,status=Status(p),canHangup=EndButton(p),canDial=CanDial(p,Status(p))&&!EndButton(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),hangupDiagnostic=hangupDiagnostic,actionOk=actionOk});return 0;
   }catch{Print(new{available=false,reason="native-unavailable"});return 1;}
  }
 }
