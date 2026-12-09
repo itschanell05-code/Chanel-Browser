@@ -201,3 +201,6 @@ body[data-density=compact] #addressform{height:32px}
 .reference-unlock{display:flex;align-items:center;gap:8px;margin:8px 0 12px;padding:10px;border:1px solid var(--line);border-radius:12px}.reference-unlock input{flex:1;min-width:0}.reference-unlock .primary{white-space:nowrap}.function-item+.function-item{margin-top:10px}
 
 .power-text-editor{display:grid;gap:8px;margin:8px 0 12px;padding:10px;border:1px solid var(--line);border-radius:12px}.power-text-form{display:grid;gap:7px}.power-text-form textarea{width:100%;resize:vertical;min-height:48px;max-height:160px;padding:8px;font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:8px}.power-text-row{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding-top:7px}.power-text-value{flex:1;min-width:0;overflow-wrap:anywhere}.power-text-value .hint{white-space:pre-wrap;max-height:72px;overflow:auto}.power-text-row button{flex:none}
+
+/* Drag indicators preserve the native WebContentsView and only move tab chrome. */
+.tab[draggable=true]{-webkit-app-region:no-drag;cursor:grab}.tab.dragging{opacity:.45;cursor:grabbing}.tab.drop-before{box-shadow:inset 3px 0 var(--accent)}.tab.drop-after{box-shadow:inset -3px 0 var(--accent)}
