@@ -21,7 +21,16 @@ const manifest=Object.freeze({
   "InfinitySip.ini": "c0183c2d828b8cb083f8488120a110ba21bb68e436f3c447550d3d3b141328b1",
   "Contacts.xml": "4537f9da2517090bd3807030122e62115987ae65d3eb86270ec87d7e07406c14"
 });
-function stageEngine(source,dest,expected=manifest){
+const roseManifest=Object.freeze({...manifest,
+ "InfinitySip.exe":"397af3bf4797716e2a74269ac846d5b1472bb42b1732398342af8f69e41230f8",
+ "Res/logo.ico":"ace147fb2c96e27f1d601c887287abc61f136726b9cecf937a5a2665e6d33f5c",
+ "Res/logo1.ico":"ace147fb2c96e27f1d601c887287abc61f136726b9cecf937a5a2665e6d33f5c",
+ ...Object.fromEntries(["Res/logo.png","Res/logo1.png","Res/logo2.png","Res/logo3.png"].map(x=>[x,"1a332897bfa4a7215bd5f22b15c2e14aa184956d7fd16d6b4b1ab9abbb623021"])),
+ "InfinitySip.ini":"ef64ab6e9445c9401d0273ffc9efecf44e23f2cc4b990eeda32089dcc58a83cf"
+});
+function digest(file){return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');}
+function selectManifest(dir){const h=digest(path.join(dir,'InfinitySip.exe'));if(h===roseManifest['InfinitySip.exe'])return roseManifest;if(h===manifest['InfinitySip.exe'])return manifest;throw Error('Motor no reconocido');}
+function stageEngine(source,dest,expected=selectManifest(source)){
  if(!source||!dest||fs.existsSync(dest))throw Error('El destino debe ser nuevo.');
  const root=fs.realpathSync(source),files=[];
  // Only the exact clean INI and empty contacts template pass the pinned hashes; no personal data or uninstaller is copied.
@@ -37,11 +46,12 @@ function stageEngine(source,dest,expected=manifest){
  return path.join(dest,'InfinitySip.exe');
 }
 // A profile setting is not permission to run arbitrary executables renamed InfinitySip.exe.
-function verifyRuntime(dir,expected=manifest){
- try{const root=fs.realpathSync(dir);for(const [rel,hash] of Object.entries(expected)){
+function verifyRuntime(dir,expected){
+ try{expected=expected||selectManifest(dir);const root=fs.realpathSync(dir);for(const [rel,hash] of Object.entries(expected)){
  if(!/\.(exe|dll)$/i.test(rel))continue;
  const file=path.join(root,rel),real=fs.realpathSync(file);
  if(path.relative(root,real)!==path.normalize(rel)||!fs.statSync(real).isFile()||crypto.createHash('sha256').update(fs.readFileSync(real)).digest('hex')!==hash)return false;
  }return true;}catch{return false;}
 }
-module.exports={manifest,stageEngine,verifyRuntime};
+function verifyClean(dir,expected=roseManifest){try{const root=fs.realpathSync(dir);return Object.entries(expected).every(([rel,hash])=>{const file=fs.realpathSync(path.join(root,rel));return path.relative(root,file)===path.normalize(rel)&&fs.statSync(file).isFile()&&digest(file)===hash;});}catch{return false;}}
+module.exports={manifest,roseManifest,stageEngine,verifyRuntime,verifyClean};

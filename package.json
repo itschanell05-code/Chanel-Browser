@@ -1,15 +1,15 @@
 {
   "name": "chanel-browser",
   "productName": "Chanel Browser",
-  "version": "0.6.9",
+  "version": "0.7.0",
   "private": true,
   "description": "Navegador corporativo Chanel Browser",
   "author": "Chanel Browser",
   "main": "app/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --check app/main.js && node --check app/renderer.js && node --check app/remote.js && node --check app/vault.js && node test-policy.js && node test-popup.js && node test-tab-history.js && node tests/remote.test.js && node tests/updater.test.js && node tests/vault.test.js && node --check app/session-store.js && node tests/session-store.test.js && node tests/windows.test.js && node --check app/functions/dock.js && node --check app/functions/registry.js && node --check app/password-preload.js && node tests/functions.test.js && node --check app/version-feed.js && node tests/version-feed.test.js && node tests/theme-contrast.test.js && node tests/dock.test.js && node --check app/functions/notice-page.js && node tests/compatibility.test.js && node --check app/startup-renderer.js && node tests/startup.test.js && node tests/oauth-diagnostics.test.js && node tests/safari-compat.test.js && node tests/glass-ui.test.js && node tests/mac-menu.test.js && node --check app/phone-preload.js && node --check app/phone-renderer.js && node tests/phone.test.js && node tests/phone-bundle.test.js && node tests/phone-cc.test.js && node tests/phone-native.test.js",
-    "dist": "electron-builder --win nsis --x64 --publish always",
+    "test": "node --check app/main.js && node --check app/renderer.js && node --check app/remote.js && node --check app/vault.js && node test-policy.js && node test-popup.js && node test-tab-history.js && node tests/remote.test.js && node tests/updater.test.js && node tests/vault.test.js && node --check app/session-store.js && node tests/session-store.test.js && node tests/windows.test.js && node --check app/functions/dock.js && node --check app/functions/registry.js && node --check app/password-preload.js && node tests/functions.test.js && node --check app/version-feed.js && node tests/version-feed.test.js && node tests/theme-contrast.test.js && node tests/dock.test.js && node --check app/functions/notice-page.js && node tests/compatibility.test.js && node --check app/startup-renderer.js && node tests/startup.test.js && node tests/oauth-diagnostics.test.js && node tests/safari-compat.test.js && node tests/glass-ui.test.js && node tests/mac-menu.test.js && node --check app/phone-preload.js && node --check app/phone-renderer.js && node tests/phone.test.js && node tests/phone-bundle.test.js && node tests/phone-cc.test.js && node tests/phone-native.test.js && node tests/phone-unified.test.js",
+    "dist": "node scripts/build-private-phone.js",
     "dist:phone": "node scripts/build-private-phone.js",
     "predist": "node scripts/build-phone-native.js",
     "predist:phone": "node scripts/build-phone-native.js"

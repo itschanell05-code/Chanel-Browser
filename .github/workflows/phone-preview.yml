@@ -1,4 +1,4 @@
-name: Chanel Phone - instalador de prueba
+name: Chanel Phone - preview del navegador (sin motor)
 on:
   push:
     branches: ['feat/cc-phone-session-066']
@@ -29,7 +29,7 @@ jobs:
       - name: Guardar instalador de prueba
         uses: actions/upload-artifact@v4
         with:
-          name: Chanel-Browser-0.6.9-Phone-Preview
-          path: dist/Chanel-Browser-Setup-0.6.9-x64.exe
+          name: Chanel-Browser-0.7.0-Phone-Preview
+          path: dist/Chanel-Browser-Setup-0.7.0-x64.exe
           if-no-files-found: error
           retention-days: 14
