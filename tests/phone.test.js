@@ -6,3 +6,12 @@ const {newCallSession,observeCall}=require('../app/phone-popup');const live={ava
 const popupSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'../app/phone-popup.js'),'utf8');assert(!popupSource.includes('host.focus();win.focus()'));assert(!popupSource.includes("await bridge.control('background'"));console.log('Popup: polling does not restore SIP or steal focus');
 
 assert(!popupSource.includes("if(action==='native'&&ok){close()"));assert(popupSource.includes("activeTab!=='Settings'"));console.log('Account configuration remains open, tray mode is suspended until explicit window closure');
+
+const {historyRows,historyFinished}=require('../app/phone-bridge'),{reconcileHistory,projectFinished}=require('../app/phone-popup');
+const at=1760000000000,number='5550101234',before=historyRows(Buffer.from('[Calls]\n0='+number+';NAME;1;1760000000;0;\n')),after=historyRows(Buffer.from('[Calls]\n0='+number+';NAME;1;1760000000;9;\n'));
+assert(historyFinished(before,after,number,at,at+12000));assert(!historyFinished(after,after,number,at,at+12000));assert(!historyFinished(before,after,'9990101234',at,at+12000));assert(!historyFinished(before,after,number,at+100000,at+120000));
+const zero=historyRows(Buffer.from('[Calls]\n0='+number+';NAME;1;1760000000;0;Request Terminated\n'));assert(historyFinished(before,zero,number,at,at+1000));
+assert(!historyFinished([],before,number,at,at+1000));assert(!historyFinished(null,after,number,at,at+12000));assert(!JSON.stringify(parseIni(Buffer.from('[Calls]\n0='+number+';NAME;1;1760000000;9;\n'))).includes(number));
+const tracked=newCallSession();tracked.acceptedAt=at;tracked.processKey='1:2';assert(!reconcileHistory(tracked,live,{phone:number},before,at));assert(!reconcileHistory(tracked,{...live,panelKey:'9:2:3:4'},{phone:number},after,at+12000));assert(reconcileHistory(tracked,live,{phone:number},after,at+12000));
+const ended={...newCallSession(),finishedProcess:'1:2'};assert.equal(projectFinished(ended,live,null).canHangup,false);assert.equal(projectFinished(ended,live,null).canDial,false);assert.equal(projectFinished(ended,live,{phone:number}).canHangup,true);assert.equal(ended.finishedProcess,'');
+console.log('History reconciliation: real completion, exact number, process, freshness, no false success or repeated stale hangup');
