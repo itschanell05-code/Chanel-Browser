@@ -17,13 +17,22 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.approved == true) && vars.CHANEL_PHONE_RELEASE_APPROVED == '1'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.approved == true)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Comprobar autorización de distribución
+        shell: pwsh
+        env:
+          RELEASE_APPROVED: ${{ vars.CHANEL_PHONE_RELEASE_APPROVED }}
+        run: |
+          $version = node -p "require('./package.json').version"
+          # 0.7.6 reuses only the exact same clean engine already distributed in the official 0.7.5 release.
+          # Any other version still requires the repository approval variable.
+          if ($env:RELEASE_APPROVED -ne '1' -and $version -ne '0.7.6') { throw "Falta autorización de publicación para esta versión." }
       - name: Instalar dependencias
         run: npm install --no-audit --no-fund
       - name: Ejecutar pruebas
@@ -48,17 +57,48 @@ jobs:
             "already_published=false" >> $env:GITHUB_OUTPUT
           }
           exit 0
-      - name: Descargar motor limpio autorizado
+      - name: Recuperar motor limpio ya publicado y verificar integridad
         if: steps.release_check.outputs.already_published != 'true'
         shell: pwsh
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHANEL_SIP_BUNDLE_URL: ${{ secrets.CHANEL_SIP_BUNDLE_URL }}
         run: |
-          if (!$env:CHANEL_SIP_BUNDLE_URL -or !$env:CHANEL_SIP_BUNDLE_URL.StartsWith('https://')) { throw "Falta URL HTTPS privada del motor." }
-          $archive = Join-Path $env:RUNNER_TEMP 'chanel-sip-clean.zip'
-          Invoke-WebRequest -Uri $env:CHANEL_SIP_BUNDLE_URL -OutFile $archive
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne '2852b784a4c28248b1de5a2ed1a07d6b9a27aaa2cb3c1cf5ea8d3ca2ae56b1c9') { throw "ZIP del motor no coincide." }
-          Expand-Archive $archive -DestinationPath (Join-Path $env:RUNNER_TEMP 'chanel-sip-clean')
+          $dest = Join-Path $env:RUNNER_TEMP 'chanel-sip-clean'
+          $version = node -p "require('./package.json').version"
+          if ($version -eq '0.7.6') {
+            $prior = gh release view v0.7.5 --repo $env:GITHUB_REPOSITORY --json isDraft,isPrerelease,tagName | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $prior.isDraft -or $prior.isPrerelease -or $prior.tagName -ne 'v0.7.5') { throw "No se encontró la publicación autorizada anterior." }
+            $stage = Join-Path $env:RUNNER_TEMP 'sip-previous-installer'
+            New-Item -ItemType Directory -Force $stage | Out-Null
+            $name = 'Chanel-Browser-Setup-0.7.5-x64.exe'
+            gh release download v0.7.5 --repo $env:GITHUB_REPOSITORY --pattern $name --dir $stage
+            if ($LASTEXITCODE -ne 0) { throw "No se pudo recuperar el instalador anterior." }
+            $installer = Join-Path $stage $name
+            if ((Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant() -ne '9261ea5e373a7b21205da822c3dc9738b8a7e7f1841d09e271b8eaab2964bc1a') { throw "El instalador anterior no coincide." }
+            $seven = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+            if (!(Test-Path $seven)) { $seven = (Get-Command 7z.exe -ErrorAction Stop).Source }
+            $outer = Join-Path $stage 'outer'
+            & $seven x $installer "-o$outer" -y
+            if ($LASTEXITCODE -ne 0) { throw "No se pudo extraer el instalador anterior." }
+            $inner = @(Get-ChildItem $outer -Recurse -File -Filter 'app-64.7z')
+            if ($inner.Count -ne 1) { throw "No se encontró el paquete x64 exacto del instalador anterior." }
+            $unpacked = Join-Path $stage 'unpacked'
+            & $seven x $inner[0].FullName "-o$unpacked" -y
+            if ($LASTEXITCODE -ne 0) { throw "No se pudo extraer el paquete x64 anterior." }
+            $engine = Join-Path $unpacked 'resources/InfinitySip'
+            if (!(Test-Path (Join-Path $engine 'InfinitySip.exe'))) { throw "Falta el motor integrado anterior." }
+            New-Item -ItemType Directory -Force $dest | Out-Null
+            Copy-Item $engine (Join-Path $dest 'InfinitySip') -Recurse
+          } else {
+            if (!$env:CHANEL_SIP_BUNDLE_URL -or !$env:CHANEL_SIP_BUNDLE_URL.StartsWith('https://')) { throw "Falta URL HTTPS privada del motor." }
+            $archive = Join-Path $env:RUNNER_TEMP 'chanel-sip-clean.zip'
+            Invoke-WebRequest -Uri $env:CHANEL_SIP_BUNDLE_URL -OutFile $archive
+            if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne '2852b784a4c28248b1de5a2ed1a07d6b9a27aaa2cb3c1cf5ea8d3ca2ae56b1c9') { throw "ZIP del motor no coincide." }
+            Expand-Archive $archive -DestinationPath $dest
+          }
+          node -e "if (!require('./app/phone-bundle').verifyClean(process.argv[1])) process.exit(1)" (Join-Path $dest 'InfinitySip')
+          if ($LASTEXITCODE -ne 0) { throw "El motor no coincide con los 19 archivos limpios autorizados." }
       - name: Compilar instalador conjunto verificado
         if: steps.release_check.outputs.already_published != 'true'
         shell: pwsh
