@@ -82,6 +82,10 @@ function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.p
  function saveExe(x,mode='linked'){saveSelection({exe:x,mode});return x;}
  function exe(){try{const x=selection().exe;return typeof x==='string'&&path.isAbsolute(x)&&path.basename(x).toLowerCase()==='infinitysip.exe'&&verifyRuntime(path.dirname(x))?x:'';}catch{return '';}}
  let passiveTask=null;async function passiveExe(){if(passiveTask)return passiveTask;const task=(async()=>{const s=selection(),x=s.exe;if(s.mode==='unlinked')return '';if(typeof x==='string'&&path.isAbsolute(x)&&path.basename(x).toLowerCase()==='infinitysip.exe'&&await verifyRuntimeAsync(path.dirname(x))){const current=selection();return current.exe===x&&current.mode===s.mode?x:'';}if(selection().exe!==x||selection().mode!==s.mode)return '';return ensurePortable();})();passiveTask=task;try{return await task;}finally{if(passiveTask===task)passiveTask=null;}}
+ async function historySnapshotAsync(){
+  const x=await passiveExe();if(!x||selection().mode!=='bundled')return null;
+  try{const ini=path.join(path.dirname(x),'InfinitySip.ini');if((await fs.promises.stat(ini)).size>2*1024*1024)return null;const bytes=await fs.promises.readFile(ini);return bytes.length<=2*1024*1024?historyRows(bytes):null;}catch{return null;}
+ }
  function historySnapshot(){const x=exe();if(!x||selection().mode!=='bundled')return null;try{const ini=path.join(path.dirname(x),'InfinitySip.ini');if(fs.statSync(ini).size>2*1024*1024)return null;return historyRows(fs.readFileSync(ini));}catch{return null;}}
  function state(){const x=ensurePortable();let data={updates:'unknown',logs:[]};if(x){try{const ini=path.join(path.dirname(x),'InfinitySip.ini');if(fs.statSync(ini).size<=2*1024*1024)data=parseIni(fs.readFileSync(ini));}catch{}}const mode=selection().mode||'linked';return {configured:!!x,accountConfigured:!!x&&hasAccount(path.join(path.dirname(x),'InfinitySip.ini')),selection:mode,bundled:!!bundledDir&&fs.existsSync(path.join(bundledDir,'InfinitySip.exe')),admin:!!isAdmin(),windows:platform==='win32',...data};}
  // Presentation snapshots are read-only. Never used to authorize native actions.
@@ -125,9 +129,9 @@ function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.p
  saveExe(stageEngine(source,dest));return true;}
  const helper=process.resourcesPath&&fs.existsSync(path.join(process.resourcesPath,'app.asar.unpacked','app','native','ChanelPhoneNative.exe'))?path.join(process.resourcesPath,'app.asar.unpacked','app','native','ChanelPhoneNative.exe'):path.join(__dirname,'native','ChanelPhoneNative.exe');
  const controlRaw=require('./phone-native').createNative({getExe:async action=>action==='state'?(await passiveExe()||path.join(dest,'InfinitySip.exe')):(exe()||path.join(dest,'InfinitySip.exe')),targetOnly:()=>selection().mode==='bundled',helper,platform});
- let stateTask=null;
+ let stateTask=null,stateApproval=0;
  async function control(action='state',approval=0,number=''){
-  if(action==='state'){if(stateTask)return stateTask;const task=controlImpl(action,approval,number);stateTask=task;try{return await task;}finally{if(stateTask===task)stateTask=null;}}
+  if(action==='state'){if(stateTask){if(stateApproval===approval)return stateTask;await stateTask.catch(()=>{});return control(action,approval,number);}const task=controlImpl(action,approval,number);stateTask=task;stateApproval=approval;try{return await task;}finally{if(stateTask===task)stateTask=null;}}
   if(stateTask)await stateTask.catch(()=>{});invalidateDisplay();return controlImpl(action,approval,number);
  }
  async function controlImpl(action='state',approval=0,number=''){
@@ -170,6 +174,6 @@ function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.p
   }finally{resettingAccount=false;}
  }
  async function confirmExternal(){const r=await dialog.showMessageBox(host,{type:'question',message:'¿Controlar el InfinitySip original que está abierto?',detail:'Hay otra copia verificada del teléfono en esta sesión de Windows. Confirma que corresponde a tu llamada. No se cambiarán cuentas ni servidores.',buttons:['Cancelar','Usar teléfono abierto'],defaultId:0,cancelId:0});return r.response===1;}
- return {state,presentationState,configure,native,startBackground,activate,importClean,control,confirmExternal,unlink,useBundled,resetAccount,historySnapshot};
+ return {state,presentationState,configure,native,startBackground,activate,importClean,control,confirmExternal,unlink,useBundled,resetAccount,historySnapshot,historySnapshotAsync};
 }
 module.exports={parseIni,createBridge,hasAccount,withoutAccounts,historyRows,historyFinished,configureHookIni,sipHooks};
