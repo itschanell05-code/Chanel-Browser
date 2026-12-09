@@ -19,3 +19,5 @@ for(const b of [Buffer.from(input),Buffer.concat([Buffer.from([255,254]),Buffer.
 assert.throws(()=>withoutAccounts(Buffer.from('[Calls]\n1=history')));
 assert.throws(()=>withoutAccounts(Buffer.from('[Settings]\naccountId=1\n[Settings]\naccountId=2')));
 console.log('Account reset: credential sections removed, history/audio retained, BOM preserved and invalid INI rejected');
+
+assert(bridgeSource.includes('spawn(x,[],')&&!bridgeSource.includes("['/minimized']"));assert(release.includes('branches: [main]')&&release.includes("vars.CHANEL_PHONE_RELEASE_APPROVED == '1'"));
