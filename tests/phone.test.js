@@ -21,3 +21,5 @@ const callback={...live,eventKind:'end',eventIdle:true,eventAt:at+5000,eventCall
 const eventSession={...newCallSession(),acceptedAt:at,processKey:'1:2'};
 assert(reconcileEvent(eventSession,callback,{phone:number},at+6000));assert(!reconcileEvent(eventSession,{...callback,eventIdle:false},{phone:number},at+6000));assert(!reconcileEvent(eventSession,{...callback,eventAt:at-3000},{phone:number},at+6000));assert(!reconcileEvent(eventSession,callback,{phone:'5550109999'},at+6000));
 const completed={...newCallSession(),finishedProcess:'1:2',finishedAt:at};assert(projectFinished(completed,{...live,eventKind:'incoming',eventAt:at+1000},null).canHangup);
+
+const portalSession={...newCallSession(),acceptedAt:at,seenActive:true,processKey:'1:2'};assert(reconcileEvent(portalSession,callback,{phone:'5550109999'},at+6000));assert(!reconcileEvent({...portalSession,manualNumber:'5550109999'},callback,null,at+6000));assert(!reconcileEvent(portalSession,{...callback,panelKey:'9:2:3:4'},{phone:'5550109999'},at+6000));assert(!reconcileEvent(portalSession,{...callback,eventAt:at-1},{phone:'5550109999'},at+6000));
