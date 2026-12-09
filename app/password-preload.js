@@ -32,3 +32,30 @@ if(process.isMainFrame&&['https://cc.exprescredito.com','https://cc.rapikredito.
   }});
  }catch{} // If observation is unavailable, fail closed: never infer acceptance from HTTP alone.
 }
+
+/* Local isolated preload: no clipboard permissions or APIs exposed to the portal. */
+if(process.isMainFrame&&['https://cc.exprescredito.com','https://cc.rapikredito.com','https://cc.cashimax.com'].includes(location.origin)){
+ const BTN='button[data-tracking-name="Copiar teléfono del contacto"]',MAIN='.vxe-table--main-wrapper table.vxe-table--body';
+ const clean=s=>String(s??'').replace(/[\t\r\n]+/g,' ').trim(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ let busy=false,timer,toast;
+ function notify(message,ms=3000){if(!document.body)return;if(!toast?.isConnected){toast=document.createElement('div');toast.style.cssText='position:fixed;bottom:24px;right:24px;z-index:2147483647;padding:14px 20px;background:#fff1f7;color:#a32a62;border:1px solid #f5b5d2;border-radius:16px;box-shadow:0 8px 32px #0002;font:600 14px system-ui;max-width:360px;pointer-events:none;white-space:pre-line';document.body.append(toast);}clearTimeout(timer);toast.textContent=message;toast.hidden=false;if(ms)timer=setTimeout(()=>{toast.hidden=true;},ms);}
+ const read=row=>({id:row.getAttribute('rowid'),mask:clean(row.cells[0]?.querySelector('.inline-flex > span')?.textContent||row.cells[0]?.textContent),name:clean(row.cells[3]?.textContent)});
+ const firstTwo=table=>[...table.querySelectorAll('tbody > tr.vxe-body--row')].slice(0,2);
+ document.addEventListener('click',async e=>{
+  if(busy||!e.isTrusted||e.button!==0||document.hidden||!document.hasFocus()||!e.target.closest||e.target.closest('button,a,input,select,textarea,[role="button"]'))return;
+  const wrapper=e.target.closest('.vxe-table--render-wrapper'),table=wrapper?.querySelector(MAIN);if(!table)return;
+  const rows=firstTwo(table);if(rows.length!==2||!rows[0].cells[3]?.contains(e.target)||rows.some(r=>!r.querySelector(BTN)))return;
+  const ids=rows.map(r=>r.getAttribute('rowid'));if(ids[0]&&ids[0]===ids[1])return;
+  const headers=[...wrapper.querySelectorAll('.vxe-table--main-wrapper table.vxe-table--header th')].map(th=>clean(th.textContent).toLowerCase());
+  if(!['nombre','tipo de teléfono','relación con el contacto'].every(h=>headers.includes(h)))return;
+  const data=rows.map(read),snapshot=JSON.stringify(data),url=location.href;
+  const verify=()=>{const current=firstTwo(table);if(location.href!==url||!table.isConnected||document.hidden||!document.hasFocus()||current.length!==2||current.some((r,i)=>r!==rows[i])||JSON.stringify(current.map(read))!==snapshot)throw Error('La tabla cambió. Vuelve a intentarlo.');};
+  let ticket;busy=true;
+  const call=async(cmd,v={})=>{const out=await ipcRenderer.invoke('ne:reference-copy',cmd,{ticket,...v});if(out?.disabled)throw Error('Función desactivada.');if(out?.error)throw Error(out.error);return out;};
+  try{
+   const start=await ipcRenderer.invoke('ne:reference-copy','begin',{rows:data});if(start?.disabled)return;if(!start?.ticket)throw Error(start?.error||'No se inició la copia.');ticket=start.ticket;
+   for(let i=0;i<2;i++){verify();notify(i===0?'Copiando titular…':'Copiando primera referencia…',0);const b=rows[i].querySelector(BTN);if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')throw Error('Botón de copia no disponible.');await call('prepare',{index:i});verify();b.click();let ok=false;for(let a=0;a<25;a++){await sleep(120);verify();if((await call('poll',{index:i}))?.ok){ok=true;break;}}if(!ok)throw Error('No se pudo verificar el teléfono de la fila '+(i+1)+'.');}
+   verify();await call('finish');ticket=null;notify('✓ 1 referencia copiada.\nPega en Excel con Ctrl + V.');
+  }catch(err){if(ticket)try{await ipcRenderer.invoke('ne:reference-copy','cancel',{ticket});}catch{}notify('No se completó la copia.\n'+err.message,5500);}finally{busy=false;}
+ },true);
+}
