@@ -1,7 +1,7 @@
 {
   "name": "chanel-browser",
   "productName": "Chanel Browser",
-  "version": "0.7.18",
+  "version": "0.7.19",
   "private": true,
   "description": "Navegador corporativo Chanel Browser",
   "author": "Chanel Browser",
@@ -18,7 +18,7 @@
     "electron-updater": "6.8.11"
   },
   "devDependencies": {
-    "electron": "45.6.1",
+    "electron": "45.6.2",
     "electron-builder": "26.0.12"
   },
   "build": {
