@@ -40,7 +40,14 @@ internal static class NativePhone {
  static readonly string[] HookNames={"ChanelSipEventOutgoing","ChanelSipEventIncoming","ChanelSipEventRing","ChanelSipEventStart","ChanelSipEventEnd"};
  static readonly string[] HookKinds={"outgoing","incoming","ring","start","end"};
  static string ProcessIdentity(Process p){return p.Id.ToString()+":"+p.StartTime.ToUniversalTime().Ticks.ToString();}
- static string CallerKey(string s){var m=Regex.Match(s??"", @"^(?:sips?:)?(\+?[0-9]{6,15})(?:@[^;\s]+)?$",RegexOptions.IgnoreCase);if(!m.Success)return "";using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(m.Groups[1].Value.TrimStart('+')))).Replace("-","").ToLowerInvariant();}
+ static string CallerKey(string s){
+  string value=(s??"").Trim();
+  if(value.Length==0||value.Length>256||value.Any(Char.IsControl))return "";
+  var m=Regex.Match(value,@"^(?:sips?:)?(\+?[0-9]{6,15})(?:@[^;\s]+)?$",RegexOptions.IgnoreCase);
+  if(m.Success)value=m.Groups[1].Value.TrimStart('+');
+  else if(!Regex.IsMatch(value,@"^(?:sips?:)?[A-Za-z0-9_.+*#%-]+(?:@[A-Za-z0-9_.:\[\]-]+)?$",RegexOptions.IgnoreCase))return "";
+  using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-","").ToLowerInvariant();
+ }
  static int RecordHook(string[] args,int kind){
   string dir=AppDomain.CurrentDomain.BaseDirectory,target=Path.Combine(dir,"InfinitySip.exe");
   var matches=Process.GetProcessesByName("InfinitySip").Where(q=>Exact(q,target)).ToList();
@@ -201,7 +208,7 @@ internal static class NativePhone {
   if(Encoding.Unicode.GetString(HangupPayload())!="/hangupall\0"||HangupPayload().Length!=22)return 11;
   var ev=new List<CallEvent>{new CallEvent{Kind="start",Caller="a"},new CallEvent{Kind="end",Caller="a"}};
   if(!FinishedEvents(ev))return 12;ev.Add(new CallEvent{Kind="incoming",Caller="b"});if(FinishedEvents(ev))return 13;ev.Add(new CallEvent{Kind="end",Caller="a"});if(FinishedEvents(ev))return 14;
-  if(CallerKey("+5550101234")!=CallerKey("sip:5550101234@example.test")||CallerKey("invalid")!="")return 15;
+  if(CallerKey("+5550101234")!=CallerKey("sip:5550101234@example.test")||CallerKey("bad input !")!=""||CallerKey("agent_01")=="")return 15;
   Console.WriteLine("Phone selection, event isolation and manual number regression tests passed");return 0;
  }
  static object Pattern(Panel p,int id,AutomationPattern pattern){try{IntPtr h;if(!p.Controls.TryGetValue(id,out h)||!IsWindowEnabled(h)||!VisibleWithin(h,p.Root))return null;object o;return AutomationElement.FromHandle(h).TryGetCurrentPattern(pattern,out o)?o:null;}catch{return null;}}
