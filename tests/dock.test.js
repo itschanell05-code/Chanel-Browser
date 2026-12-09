@@ -49,3 +49,5 @@ assert.equal(t.collectNewNotices([r(4,'Cobranza exitosa','2026-12-06T11:00:00Z')
 assert.ok(src.includes("bell.classList.add('cd3-bell')"));assert.ok(src.includes("group.append(bell,sep())"));
 assert.ok(!page.includes('getEntriesByType'));console.log('Dock: contexto de página independiente, contador, voces y deduplicación OK (DOM simulado)');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+assert(!src.includes('observer.observe(document.body'));assert(src.includes('observeScopes(h,menu,logo,switches)'));assert(src.includes('recentlyInteracted()'));assert(src.includes('observer.disconnect();clearTimeout(syncTimer)'));assert(src.includes('classes.delete(e)'));
