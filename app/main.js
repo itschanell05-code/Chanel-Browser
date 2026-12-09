@@ -37,7 +37,7 @@ function profileRoot(){return profileId==='default'?root:path.join(root,'profile
 const ccCalls=require('./phone-cc').createCallObserver();
 let phoneExpiry=null;const phoneSession=newCallSession();
 function clearPhoneCall(){phoneSession.acceptedAt=0;ccCalls.clear();clearTimeout(phoneExpiry);phoneExpiry=null;phonePanel?.refresh();}
-function showAcceptedCall(){Object.assign(phoneSession,newCallSession(),{acceptedAt:Date.now()});clearTimeout(phoneExpiry);phoneExpiry=setTimeout(()=>{phonePanel?.refresh();phoneExpiry=null;},60050);presentPhone(true);}
+function showAcceptedCall(){const acceptedAt=Date.now(),number=currentPhoneCall()?.phone||'';Object.assign(phoneSession,newCallSession(),{acceptedAt,historyBaseline:phoneBridge().historySnapshot?.()||null,historyNumber:number,historySince:acceptedAt});clearTimeout(phoneExpiry);phoneExpiry=setTimeout(()=>{phonePanel?.refresh();phoneExpiry=null;},60050);presentPhone(true);}
 function phoneResult(e,value){try{const w=liveContents(current());if(closing||cleaning||!w||e.sender!==w||e.senderFrame!==w.mainFrame||!allowed(w.getURL())||!value||typeof value.phone!=='string'||typeof value.ok!=='boolean')return;if(ccCalls.result(w.id,w.getURL(),value.phone,value.ok))showAcceptedCall();}catch{}}
 function currentPhoneCall(){const w=liveContents(current());return w&&allowed(w.getURL())?ccCalls.snapshot(w.id,w.getURL()):null;}
 let phonePanel=null;function closePhone(){phonePanel?.close();phonePanel=null;}function togglePhone(){if(phonePanel){closePhone();return;}presentPhone(false);}
