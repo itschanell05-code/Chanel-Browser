@@ -1,5 +1,5 @@
 'use strict';
-const HOME='https://chatgpt.com/';
+const HOME='https://chatgpt.com/';const guardedSessions=new WeakSet();
 const roots=['chatgpt.com','openai.com','oaistatic.com','oaiusercontent.com','oaistatsig.com','intercom.io','intercomcdn.com','workos.com','workoscdn.com'];
 const exact=new Set(['challenges.cloudflare.com','cdn.openaimerge.com','js.stripe.com','o207216.ingest.sentry.io','o33249.ingest.sentry.io','rum.browser-intake-datadoghq.com','workos.imgix.net','humb.apple.com']);
 function parse(raw){try{const u=new URL(raw);return !u.username&&!u.password&&!u.port?u:null;}catch{return null;}}
@@ -24,9 +24,9 @@ function createAIPanel({WebContentsView,session,owner,prefs,profileId,allowed,st
   ses.setPermissionCheckHandler(()=>false);ses.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
   ses.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!active||!requestAllowed(d.url,d.resourceType,allowed)}));
   // No automatic downloads or file transfers to the desktop from this surface.
-  if(!ses.__chanelAIDownloadGuard){ses.on('will-download',e=>e.preventDefault());ses.__chanelAIDownloadGuard=true;}
+  if(!guardedSessions.has(ses)){ses.on('will-download',e=>e.preventDefault());guardedSessions.add(ses);}
   const v=new WebContentsView({webPreferences:{...prefs,session:ses}});view=v;v.setBackgroundColor('#ffffff');v.setVisible(false);owner.contentView.addChildView(v);const w=v.webContents;
-  const guard=(e,details)=>{const url=typeof details==='string'?details:details?.url;const main=typeof details==='string'||details?.isMainFrame!==false;if(main&&!topAllowed(url,allowed)){e.preventDefault();fail('Esta autenticación requiere un navegador compatible. Usa Abrir fuera.');}};
+  const guard=(e,details,_inPlace,legacyMain)=>{const url=typeof details==='string'?details:details?.url||e?.url;const main=(typeof e?.isMainFrame==='boolean'?e.isMainFrame:typeof details?.isMainFrame==='boolean'?details.isMainFrame:typeof legacyMain==='boolean'?legacyMain:true);if(main&&!topAllowed(url,allowed)){e.preventDefault();fail('Esta autenticación requiere un navegador compatible. Usa Abrir fuera.');}};
   w.on('will-navigate',guard);w.on('will-frame-navigate',guard);w.on('will-redirect',guard);
   w.setWindowOpenHandler(()=>{fail('La ventana de autenticación no se pudo abrir aquí. Usa Abrir fuera.');return {action:'deny'};});
   w.on('will-attach-webview',e=>e.preventDefault());w.on('devtools-opened',()=>w.closeDevTools());
