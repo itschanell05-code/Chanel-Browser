@@ -72,10 +72,10 @@ internal static class NativePhone {
  static void Print(object data){Console.WriteLine(new JavaScriptSerializer().Serialize(data));}
  [MTAThread] static int Main(string[] args){
   try{
-   if(args.Length!=3)throw new ArgumentException();string target=Path.GetFullPath(args[0]);if(!String.Equals(Path.GetFileName(target),"InfinitySip.exe",StringComparison.OrdinalIgnoreCase))throw new ArgumentException();
+   if(args.Length!=4)throw new ArgumentException();string target=Path.GetFullPath(args[0]);if(!String.Equals(Path.GetFileName(target),"InfinitySip.exe",StringComparison.OrdinalIgnoreCase))throw new ArgumentException();
    string action=args[1];int approvedPid=0;Int32.TryParse(args[2],out approvedPid);
    if(action=="probe"){int count=0;bool own=false;foreach(var proc in Process.GetProcessesByName("InfinitySip"))using(proc){try{if(proc.SessionId!=Process.GetCurrentProcess().SessionId)continue;count++;if(Exact(proc,target))own=true;}catch{count++;}}Print(new{available=false,reason="probe",processCount=count,ownRunning=own});return 0;}
-   var all=Panels(null,false);
+   var all=Panels(args[3]=="selected"?target:null,false);
    // Prefer the uniquely visible, enabled End Call control. If several exist, do not guess.
    var active=all.Where(x=>Pattern(x,1055,InvokePattern.Pattern)!=null).ToList();
    var candidates=active.Count>0?active:all.Where(x=>x.Controls.Count==Ids.Length).ToList();
