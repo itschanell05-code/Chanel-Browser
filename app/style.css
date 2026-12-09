@@ -204,3 +204,5 @@ body[data-density=compact] #addressform{height:32px}
 
 /* Drag indicators preserve the native WebContentsView and only move tab chrome. */
 .tab[draggable=true]{-webkit-app-region:no-drag;cursor:grab}.tab.dragging{opacity:.45;cursor:grabbing}.tab.drop-before{box-shadow:inset 3px 0 var(--accent)}.tab.drop-after{box-shadow:inset -3px 0 var(--accent)}
+
+.tab.sleeping .tab-icon{opacity:.48}.tab.sleeping .name{opacity:.7}.tab.sleeping:not(.active){border-bottom:1px dashed var(--line)}
