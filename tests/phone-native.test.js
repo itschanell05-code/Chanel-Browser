@@ -23,3 +23,12 @@ assert(nativeSource.includes('SendHangupCommand(p,all,target,out hangupDiagnosti
 assert(nativeSource.includes('ClassName(h)=="SIP"&&GetWindow(h,4)==IntPtr.Zero'));assert.equal(normalize({available:true,hangupDiagnostic:'SIP-SIN-CONFIRMAR'}).hangupDiagnostic,'SIP-SIN-CONFIRMAR');assert.equal(normalize({available:true,hangupDiagnostic:'PRIVATE'}).hangupDiagnostic,'');
 
 assert(nativeSource.includes('RecoverIdleControls(p,target)'));assert(nativeSource.includes('FinishedEvents(events)'));assert(nativeSource.includes('!EmptyDialer(p)'));assert(nativeSource.includes('ShowWindowAsync(end,0);ShowWindowAsync(call,8)'));assert.equal(normalize({available:true,eventKind:'end',eventIdle:true,eventAt:123}).eventIdle,true);
+
+(async()=>{const fs=require('node:fs'),os=require('node:os'),path=require('node:path');const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sip-native-async-'));try{
+ const helper=path.join(dir,'helper.exe'),exe=path.join(dir,'InfinitySip.exe');fs.writeFileSync(helper,'mock');
+ let resolveExe,launches=0;const gate=new Promise(r=>{resolveExe=r;});
+ const native=createNative({platform:'win32',helper,getExe:()=>gate,run:(_h,args,_opts,cb)=>{launches++;assert.equal(args[1],'state');queueMicrotask(()=>cb(null,JSON.stringify({available:true,status:'online',panelKey:'1:2:3:4'})));return {};}});
+ const first=native('state');assert(!(await native('state')).available);assert.equal(launches,0);resolveExe(exe);assert((await first).available);assert.equal(launches,1);assert((await native('state')).available);assert.equal(launches,2);
+ const broken=createNative({platform:'win32',helper,getExe:async()=>{throw Error('read failure');}});assert.equal((await broken('state')).reason,'engine-missing');assert.equal((await broken('state')).reason,'engine-missing');
+ console.log('SIP async target validation and native operation exclusivity OK');
+}finally{fs.rmSync(dir,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
