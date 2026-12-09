@@ -35,8 +35,8 @@ const wait=()=>new Promise(resolve=>setImmediate(resolve));
   assert.equal(ask(workView,clipboardWrite,'https://evil.com/'),false);
  }
  workView.url='https://cc.exprescredito.com/';
- assert.equal(check(mailView,clipboardWrite,'https://mail.google.com',{isMainFrame:true}),false);
- assert.equal(ask(mailView,clipboardWrite,'https://mail.google.com/'),false);
+ assert.equal(check(mailView,clipboardWrite,'https://mail.google.com',{isMainFrame:true}),true);
+ assert.equal(ask(mailView,clipboardWrite,'https://mail.google.com/'),true);assert.equal(ask(mailView,'clipboard-read','https://mail.google.com/'),false);assert.equal(check(mailView,'persistent-storage','https://mail.google.com',{isMainFrame:true}),true);assert.equal(check(mailView,'notifications','https://mail.google.com',{isMainFrame:true}),false);assert.equal(ask(mailView,'notifications','https://mail.google.com/'),true);assert.equal(check(mailView,'notifications','https://mail.google.com',{isMainFrame:true}),true);assert.equal(check(workView,'notifications','https://cc.exprescredito.com',{isMainFrame:true}),false);
  assert.equal(check(null,clipboardWrite,'https://cc.exprescredito.com',{}),false);
  assert.equal(ask(workView,clipboardWrite,undefined),false);
  const initialActive=a.webContents.state.active,workId=a.webContents.state.tabs[0].id,mailId=a.webContents.state.tabs[1].id;
