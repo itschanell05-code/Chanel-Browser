@@ -217,3 +217,16 @@ html.menu-host .power-text-form[hidden]{display:none!important}
 
 /* Compositor hints only during the existing animations. Avoid retaining layers on every tab. */
 .tab-enter{will-change:transform,opacity}.widget-card{contain:layout style}
+
+/* Local utilities share the existing menu surface; no extra browser windows. */
+.toolbar .action-capsule :is(#gemini,#calculator,#notes){width:28px;min-width:28px}
+.toolbar #gemini{color:var(--accent)}.toolbar #notes{color:var(--ink)}
+@media(max-width:1050px){.toolbar .action-capsule :is(#gemini,#calculator,#notes){width:25px;min-width:25px}}
+html.menu-host #panel[data-tool=calculator]{width:min(250px,100%)}html.menu-host #panel[data-tool=notes]{width:min(310px,100%)}html.menu-host #panel[data-tool=gemini]{width:min(326px,100%)}
+.quick-stack{display:grid;gap:7px;min-width:0}.quick-row{display:flex;gap:5px;align-items:center}.quick-row>*{min-width:0}.quick-grow{flex:1}
+#panel .quick-input,#panel .quick-text{display:block;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--glass);color:var(--ink);font:inherit;font-size:12px;padding:8px;outline-offset:2px}
+#panel .quick-text{resize:vertical;min-height:65px;max-height:210px}#panel .quick-display{font-size:23px;text-align:right;font-variant-numeric:tabular-nums;padding:10px 8px}
+.quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.quick-grid button{border:1px solid var(--line);background:var(--glass);border-radius:8px;min-height:34px!important;font-variant-numeric:tabular-nums}.quick-grid .quick-equals{color:white;background:var(--accent)}
+.quick-list{display:grid;gap:4px;max-height:146px;overflow:auto;scrollbar-width:thin}.quick-note{border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--glass);display:flex;align-items:center;gap:5px}.quick-note button:first-child{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick-result{white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto;user-select:text;line-height:1.5;font-size:12px;padding:8px;background:var(--glass);border:1px solid var(--line);border-radius:8px}
+.quick-check{display:flex;align-items:flex-start;gap:5px;font-size:11px;line-height:1.35;color:var(--muted)}.quick-check input{flex:none;margin-top:2px}
