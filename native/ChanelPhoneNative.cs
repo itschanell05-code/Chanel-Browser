@@ -24,42 +24,53 @@ internal static class NativePhone {
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder s,int n);
  static string ClassName(IntPtr h){var s=new StringBuilder(128);GetClassName(h,s,s.Capacity);return s.ToString();}
  static bool Exact(Process p,string target){
-  try{if(!String.Equals(Path.GetFullPath(p.MainModule.FileName),target,StringComparison.OrdinalIgnoreCase))return false;
-   using(var s=File.OpenRead(target))using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(s)).Replace("-","")==Expected;
+  try{if(p.SessionId!=Process.GetCurrentProcess().SessionId)return false;
+   string actual=Path.GetFullPath(p.MainModule.FileName);if(target!=null&&!String.Equals(actual,target,StringComparison.OrdinalIgnoreCase))return false;
+   using(var s=File.OpenRead(actual))using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(s)).Replace("-","")==Expected;
   }catch{return false;}
  }
  static List<IntPtr> Windows(int pid,IntPtr root){var list=new List<IntPtr>();EnumProc cb=delegate(IntPtr h,IntPtr d){uint p;GetWindowThreadProcessId(h,out p);if(p==(uint)pid)list.Add(h);return true;};if(root==IntPtr.Zero)EnumWindows(cb,IntPtr.Zero);else EnumChildWindows(root,cb,IntPtr.Zero);return list;}
- sealed class Panel{public IntPtr Root;public Dictionary<int,IntPtr> Controls;public List<IntPtr> Children;}
- static List<Panel> Panels(string target){
+ sealed class Panel{public IntPtr Root;public Dictionary<int,IntPtr> Controls;public List<IntPtr> Children;public int Pid;public bool External;}
+ static List<Panel> Panels(string target,bool external){
   var result=new List<Panel>();
   foreach(var p in Process.GetProcessesByName("InfinitySip"))using(p){if(!Exact(p,target))continue;
    foreach(var root in Windows(p.Id,IntPtr.Zero).Where(IsWindowVisible)){
     var children=Windows(p.Id,root);
     foreach(var g in children.Where(h=>Ids.Contains(GetDlgCtrlID(h))).GroupBy(GetParent)){
-     var a=g.ToArray();if(!Ids.All(id=>a.Count(h=>GetDlgCtrlID(h)==id)==1))continue;
+     var a=g.ToArray();if(a.GroupBy(GetDlgCtrlID).Any(x=>x.Count()!=1))continue;
+     bool full=Ids.All(id=>a.Any(h=>GetDlgCtrlID(h)==id));
+     bool endVisible=a.Any(h=>GetDlgCtrlID(h)==1055&&IsWindowVisible(h)&&IsWindowEnabled(h));
+     if(!full&&!endVisible)continue;
      var map=a.ToDictionary(GetDlgCtrlID,h=>h);
-     if(!IsWindowVisible(map[1018])||!IsWindowVisible(map[1019]))continue;
-     if(Ids.Any(id=>ClassName(map[id])!=(id>=1143?"msctls_trackbar32":"Button")))continue;
-     result.Add(new Panel{Root=root,Controls=map,Children=children});
+     if(map.Any(x=>ClassName(x.Value)!=(x.Key>=1143?"msctls_trackbar32":"Button")))continue;
+     if(!endVisible&&(!full||!IsWindowVisible(map[1018])||!IsWindowVisible(map[1019])))continue;
+     result.Add(new Panel{Root=root,Controls=map,Children=children,Pid=p.Id,External=external});
     }
    }
   }return result;
  }
- static object Pattern(Panel p,int id,AutomationPattern pattern){IntPtr h=p.Controls[id];if(!IsWindowEnabled(h)||!IsWindowVisible(h))return null;object o;return AutomationElement.FromHandle(h).TryGetCurrentPattern(pattern,out o)?o:null;}
+ static object Pattern(Panel p,int id,AutomationPattern pattern){try{IntPtr h;if(!p.Controls.TryGetValue(id,out h)||!IsWindowEnabled(h)||!IsWindowVisible(h))return null;object o;return AutomationElement.FromHandle(h).TryGetCurrentPattern(pattern,out o)?o:null;}catch{return null;}}
  static string Status(Panel p){var states=new HashSet<string>();Action<string> add=s=>{var m=Regex.Match(s??"",@"^\s*(Connected|Calling|Online|Offline|Ringing|Disconnected|Connecting|Registered|Unregistered|Ready|Busy)\b",RegexOptions.IgnoreCase);if(m.Success)states.Add(m.Groups[1].Value.ToLowerInvariant());};
   foreach(var h in p.Children.Where(h=>ClassName(h)=="msctls_statusbar32"))try{var a=AutomationElement.FromHandle(h);add(a.Current.Name);foreach(AutomationElement n in a.FindAll(TreeScope.Descendants,Condition.TrueCondition))add(n.Current.Name);}catch{}
   foreach(var x in new[]{"connected","calling","ringing","connecting","busy","registered","online","unregistered","offline","disconnected","ready"})if(states.Contains(x))return x;return "unknown";
  }
- static int? Level(Panel p,int id){var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)return null;var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)return null;return (int)Math.Round(v.Value);}
- static bool? Mute(Panel p,int id){var x=Pattern(p,id,TogglePattern.Pattern) as TogglePattern;if(x==null||x.Current.ToggleState==ToggleState.Indeterminate)return null;return x.Current.ToggleState==ToggleState.On;}
+ static int? Level(Panel p,int id){try{var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)return null;var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)return null;return (int)Math.Round(v.Value);}catch{return null;}}
+ static bool? Mute(Panel p,int id){try{var x=Pattern(p,id,TogglePattern.Pattern) as TogglePattern;if(x==null||x.Current.ToggleState==ToggleState.Indeterminate)return null;return x.Current.ToggleState==ToggleState.On;}catch{return null;}}
  static void Step(Panel p,int id,int delta){var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)throw new InvalidOperationException();var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)throw new InvalidOperationException();x.SetValue(Math.Max(0,Math.Min(100,v.Value+delta)));}
  static void Toggle(Panel p,int id){var x=Pattern(p,id,TogglePattern.Pattern) as TogglePattern;if(x==null)throw new InvalidOperationException();x.Toggle();}
  static void Print(object data){Console.WriteLine(new JavaScriptSerializer().Serialize(data));}
  [MTAThread] static int Main(string[] args){
   try{
-   if(args.Length!=2)throw new ArgumentException();string target=Path.GetFullPath(args[0]);if(!String.Equals(Path.GetFileName(target),"InfinitySip.exe",StringComparison.OrdinalIgnoreCase))throw new ArgumentException();
-   var panels=Panels(target);if(panels.Count!=1){Print(new{available=false,reason=panels.Count>1?"ambiguous":"no-visible-panel"});return 0;}
-   var p=panels[0];string action=args[1];var status=Status(p);var end=Pattern(p,1055,InvokePattern.Pattern) as InvokePattern;
+   if(args.Length!=3)throw new ArgumentException();string target=Path.GetFullPath(args[0]);if(!String.Equals(Path.GetFileName(target),"InfinitySip.exe",StringComparison.OrdinalIgnoreCase))throw new ArgumentException();
+   string action=args[1];int approvedPid=0;Int32.TryParse(args[2],out approvedPid);
+   var all=Panels(null,false);
+   // Prefer the uniquely visible, enabled End Call control. If several exist, do not guess.
+   var active=all.Where(x=>Pattern(x,1055,InvokePattern.Pattern)!=null).ToList();
+   var candidates=active.Count>0?active:all.Where(x=>x.Controls.Count==Ids.Length).ToList();
+   if(candidates.Count!=1){Print(new{available=false,reason=candidates.Count>1?"ambiguous":"no-visible-panel"});return 0;}
+   var p=candidates[0];using(var proc=Process.GetProcessById(p.Pid)){p.External=!Exact(proc,target);}
+   var status=Status(p);var end=Pattern(p,1055,InvokePattern.Pattern) as InvokePattern;
+   if(action!="state"&&p.External&&approvedPid!=p.Pid){Print(new{available=false,reason="external-confirmation"});return 0;}
    switch(action){
     case "state":break;
     case "hangup":if(end==null)throw new InvalidOperationException();end.Invoke();break;
@@ -71,7 +82,7 @@ internal static class NativePhone {
     case "micDown":Step(p,1143,-5);break;
     default:throw new ArgumentException();
    }
-   Print(new{available=true,status=Status(p),canHangup=Pattern(p,1055,InvokePattern.Pattern)!=null,speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=true});return 0;
+   Print(new{available=true,external=p.External,pid=p.Pid,status=Status(p),canHangup=Pattern(p,1055,InvokePattern.Pattern)!=null,speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=true});return 0;
   }catch{Print(new{available=false,reason="native-unavailable"});return 1;}
  }
 }
