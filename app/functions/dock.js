@@ -257,7 +257,7 @@
   function sync(){
     if(!alive||document.hidden)return;if(recentlyInteracted()){schedule();return;}lastScan=Date.now();const h=getHeader();if(!h)return;
     const menu=getMenu(),logo=getLogo();
-    const switches=$('.workbench-view-mode-switch');observer.disconnect();try{
+    const switches=$$('.workbench-view-mode-switch');observer.disconnect();try{
     // Restore and release detached controls rather than retaining old Vue nodes.
     for(const [e,cs] of classes)if(!e.isConnected){for(const c of cs)e.classList.remove(c);classes.delete(e);}
     for(const [e,m] of layout)if(!e.isConnected){for(const [p,[v,q]] of m){if(v)e.style.setProperty(p,v,q);else e.style.removeProperty(p);}layout.delete(e);}
@@ -313,7 +313,7 @@
     diagnostico(){return ancestors(header?.parentElement).map(e=>{const r=rect(e),c=css(e);return {tag:e.tagName,clase:String(e.className),x:Math.round(r.left),ancho:Math.round(r.width),margin:c.marginLeft,padding:c.paddingLeft,left:c.left,display:c.display}})},
     destroy(){alive=false;stopNoticeVoice();clearBellIntent();clearTimeout(bellNoticeTimer);for(const [b,values] of notificationSources){b.style.removeProperty('--cd3-bell-x');b.style.removeProperty('--cd3-bell-y');for(const [i,a] of ['tabindex','aria-hidden'].entries()){if(values[i]===null)b.removeAttribute(a);else b.setAttribute(a,values[i]);}}notificationSources.clear();stopMax();observer.disconnect();cancelAnimationFrame(frame);clearTimeout(syncTimer);window.removeEventListener('resize',resize);window.removeEventListener('popstate',schedule);document.removeEventListener('load',onLogoLoad,true);document.removeEventListener('fullscreenchange',resize);document.removeEventListener('visibilitychange',onVisibility);document.removeEventListener('pointerdown',noteInput,true);document.removeEventListener('keydown',noteInput,true);restoreLayout();for(const [e,cs] of classes)for(const c of cs)e.classList.remove(c);header?.classList.remove('cd3-pink','cd3-minimized');for(const [e,values] of attributes)for(const [i,a] of ['title','aria-label'].entries()){if(values[i]===null)e.removeAttribute(a);else e.setAttribute(a,values[i])}group?.remove();toggle?.remove();style.remove();delete window.ChanelDock;delete window.ChanelAutoFullscreen;const n=nativeState();if(changedByUs&&firstMode==='normal'&&n.mode==='max')n.control.click();console.info('Chanel Dock: diseño original restaurado.')}};
   startMax();
-  sync();startNoticeVoice();
+  startNoticeVoice();sync();
   if(!header)console.warn('Chanel Dock: esperando a que aparezca la cabecera original.');
   else console.info('Chanel Dock V4 listo. Maximización nativa automática. ChanelDock.pink() / ChanelDock.blue() / ChanelDock.destroy()');
 })();
