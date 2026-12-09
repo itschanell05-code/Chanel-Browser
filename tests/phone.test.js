@@ -15,3 +15,9 @@ assert(!historyFinished([],before,number,at,at+1000));assert(!historyFinished(nu
 const tracked=newCallSession();tracked.acceptedAt=at;tracked.processKey='1:2';assert(!reconcileHistory(tracked,live,{phone:number},before,at));assert(!reconcileHistory(tracked,{...live,panelKey:'9:2:3:4'},{phone:number},after,at+12000));assert(reconcileHistory(tracked,live,{phone:number},after,at+12000));
 const ended={...newCallSession(),finishedProcess:'1:2'};assert.equal(projectFinished(ended,live,null).canHangup,false);assert.equal(projectFinished(ended,live,null).canDial,false);assert.equal(projectFinished(ended,live,{phone:number}).canHangup,true);assert.equal(ended.finishedProcess,'');
 console.log('History reconciliation: real completion, exact number, process, freshness, no false success or repeated stale hangup');
+
+const {reconcileEvent}=require('../app/phone-popup'),crypto=require('node:crypto');
+const callback={...live,eventKind:'end',eventIdle:true,eventAt:at+5000,eventCaller:crypto.createHash('sha256').update(number).digest('hex')};
+const eventSession={...newCallSession(),acceptedAt:at,processKey:'1:2'};
+assert(reconcileEvent(eventSession,callback,{phone:number},at+6000));assert(!reconcileEvent(eventSession,{...callback,eventIdle:false},{phone:number},at+6000));assert(!reconcileEvent(eventSession,{...callback,eventAt:at-3000},{phone:number},at+6000));assert(!reconcileEvent(eventSession,callback,{phone:'5550109999'},at+6000));
+const completed={...newCallSession(),finishedProcess:'1:2',finishedAt:at};assert(projectFinished(completed,{...live,eventKind:'incoming',eventAt:at+1000},null).canHangup);
