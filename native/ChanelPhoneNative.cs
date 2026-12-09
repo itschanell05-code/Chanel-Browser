@@ -20,6 +20,8 @@ internal static class NativePhone {
  [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
  [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+ [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder s,int n);
  [DllImport("user32.dll",SetLastError=true)] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int cx,int cy,uint flags);
@@ -98,6 +100,10 @@ internal static class NativePhone {
   var visibleIdle=new Panel{Pid=1,Root=new IntPtr(40),Key="idle",Visible=true,Active=false,Full=true};
   real.Active=true;real.Visible=false;
   if(Select(new List<Panel>{real,visibleIdle},"real").Single()!=visibleIdle)return 9;
+  var a=new Panel{Pid=1,Root=new IntPtr(10),Key="1:123:10:20"};
+  var b=new Panel{Pid=1,Root=new IntPtr(10),Key="1:123:10:21"};
+  var wrong=new Panel{Pid=1,Root=new IntPtr(10),Key="1:456:10:21"};
+  if(!SameRoot(a,b)||SameRoot(a,wrong))return 10;
   Console.WriteLine("Phone selection and manual number regression tests passed");return 0;
  }
  static object Pattern(Panel p,int id,AutomationPattern pattern){try{IntPtr h;if(!p.Controls.TryGetValue(id,out h)||!IsWindowEnabled(h)||!VisibleWithin(h,p.Root))return null;object o;return AutomationElement.FromHandle(h).TryGetCurrentPattern(pattern,out o)?o:null;}catch{return null;}}
@@ -106,7 +112,32 @@ internal static class NativePhone {
   foreach(var x in new[]{"connected","calling","ringing","connecting","busy","registered","online","unregistered","offline","disconnected","ready"})if(states.Contains(x))return x;return "unknown";
  }
  static bool EndConfirmed(Panel p){if(p.Active||Pattern(p,1055,InvokePattern.Pattern)!=null)return false;string s=Status(p);return s=="online"||s=="registered"||s=="ready"||s=="offline"||s=="unregistered"||s=="disconnected"||s=="busy";}
+ static bool SameRoot(Panel a,Panel b){return a.Root==b.Root&&SameProcess(a,b);}
  static bool SameProcess(Panel a,Panel b){return a.Pid==b.Pid&&String.Join(":",a.Key.Split(':').Take(2))==String.Join(":",b.Key.Split(':').Take(2));}
+  // A hidden MFC button may report InvokePattern but ignore its invocation.
+ // Restore the verified real window, re-enumerate its controls, then send one native click.
+ static Panel WakeForHangup(Panel original,string target){
+  if(!original.Visible||IsIconic(original.Root)){
+   if(!ShowWindowAsync(original.Root,IsIconic(original.Root)?9:4))return null;
+  }
+  for(int i=0;i<6;i++){
+   System.Threading.Thread.Sleep(100);
+   var all=Panels(target,false).Where(q=>SameRoot(original,q)&&q.Visible&&!IsIconic(q.Root)).ToList();
+   var active=PreferFull(all.Where(q=>q.Active).ToList());
+   if(active.Count==1)return active[0];
+   if(active.Count>1)return null;
+   var idle=all.Where(q=>q.Full&&EndConfirmed(q)).ToList();
+   if(idle.Count==1)return idle[0];
+  }
+  return null;
+ }
+ static bool ClickEnd(Panel p){
+  IntPtr h,result;uint pid;
+  if(!p.Visible||IsIconic(p.Root)||!p.Controls.TryGetValue(1055,out h)||!IsWindowVisible(h)||!IsWindowEnabled(h)||ClassName(h)!="Button"||Pattern(p,1055,InvokePattern.Pattern)==null)return false;
+  GetWindowThreadProcessId(h,out pid);if(pid!=(uint)p.Pid)return false;
+  SetForegroundWindow(p.Root);
+  return SendMessageTimeout(h,0x00F5,IntPtr.Zero,IntPtr.Zero,2,1200,out result)!=IntPtr.Zero;
+ }
  static int? Level(Panel p,int id){try{var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)return null;var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)return null;return (int)Math.Round(v.Value);}catch{return null;}}
  static bool? Mute(Panel p,int id){try{var x=Pattern(p,id,TogglePattern.Pattern) as TogglePattern;if(x==null||x.Current.ToggleState==ToggleState.Indeterminate)return null;return x.Current.ToggleState==ToggleState.On;}catch{return null;}}
  static void Step(Panel p,int id,int delta){var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)throw new InvalidOperationException();var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)throw new InvalidOperationException();int desired=(int)Math.Round(Math.Max(0,Math.Min(100,v.Value+delta)));IntPtr result;uint pid;IntPtr hwnd=p.Controls[id];GetWindowThreadProcessId(hwnd,out pid);if(pid!=(uint)p.Pid||SendMessageTimeout(hwnd,1024+34,IntPtr.Zero,new IntPtr(desired),2,800,out result)==IntPtr.Zero)throw new InvalidOperationException();}
@@ -136,9 +167,21 @@ internal static class NativePhone {
     case "show":if(!ShowWindowAsync(p.Root,9))throw new InvalidOperationException();break;
     case "background":if(!p.External||approvedPid==p.Pid)backgroundOk=Background(p);break;
     case "hangup":
-     if(end==null)throw new InvalidOperationException();
-     end.Invoke();actionOk=false;
-     for(int i=0;i<8;i++){System.Threading.Thread.Sleep(125);var next=Select(Panels(args[3]=="selected"?target:null,false),p.Key);if(next.Count!=1||!SameProcess(p,next[0]))continue;var updated=next[0];updated.External=p.External;p=updated;if(EndConfirmed(p)){actionOk=true;break;}}
+     actionOk=false;
+     bool wasHidden=!p.Visible||IsIconic(p.Root);
+     var restored=WakeForHangup(p,args[3]=="selected"?target:null);
+     if(restored==null)break;
+     restored.External=p.External;p=restored;
+     if(EndConfirmed(p)){actionOk=true;break;}
+     if(!ClickEnd(p))break;
+     for(int i=0;i<12;i++){
+      System.Threading.Thread.Sleep(125);
+      var next=Select(Panels(args[3]=="selected"?target:null,false),p.Key);
+      if(next.Count!=1||!SameProcess(p,next[0]))continue;
+      var updated=next[0];updated.External=p.External;p=updated;
+      if(EndConfirmed(p)){actionOk=true;break;}
+     }
+     if(wasHidden&&actionOk&&!p.External)backgroundOk=Background(p);
      break;
     case "mic":Toggle(p,1018);break;
     case "speaker":Toggle(p,1019);break;
