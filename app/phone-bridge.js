@@ -5,15 +5,41 @@ function parseIni(buf){const text=buf[0]===255&&buf[1]===254?buf.subarray(2).toS
  if(section==='settings'&&k.toLowerCase()==='updatesinterval')updates=v.trim().toLowerCase()==='never'?'disabled':'configured';
  if(section!=='calls'||!/^\d+$/.test(k))continue;const a=v.split(';');if(a.length!==6||!/^[012]$/.test(a[2])||!/^\d{10}$/.test(a[3])||!/^\d{1,8}$/.test(a[4]))continue;const n=a[0].replace(/\D/g,'');if(n.length>=4)logs.push({number:'•••• '+n.slice(-4),timestamp:Number(a[3])*1000,duration:Number(a[4])});}
  return {updates,logs:logs.sort((a,b)=>b.timestamp-a.timestamp).slice(0,12)};}
+let startingEngine=false,resettingAccount=false;
+function withoutAccounts(buf){
+ if(!Buffer.isBuffer(buf)||buf.length>2*1024*1024)throw Error('INI no válido');
+ const utf16=buf[0]===255&&buf[1]===254,utf8bom=buf[0]===239&&buf[1]===187&&buf[2]===191;
+ const bom=utf16?2:utf8bom?3:0,encoding=utf16?'utf16le':'utf8',raw=buf.subarray(bom).toString(encoding);
+ if(raw.includes('\0')||raw.includes('\uFFFD'))throw Error('Codificación INI no reconocida');
+ let section='',settings=0,accountId=0;const lines=[];
+ for(const line of raw.split(/\r?\n/)){
+  const header=line.match(/^\s*\[([^\]]+)\]\s*$/);
+  if(header){section=header[1].trim().toLowerCase();if(section==='settings')settings++;if(/^account\d*$/i.test(section))continue;lines.push(line);continue;}
+  if(/^account\d*$/i.test(section))continue;
+  if(section==='settings'&&/^\s*accountId\s*=/i.test(line)){if(++accountId===1)lines.push('accountId=0');continue;}
+  if(section==='settings'&&/^\s*lastCallNumber\s*=/i.test(line)){lines.push('lastCallNumber=');continue;}
+  lines.push(line);
+ }
+ if(settings!==1||accountId!==1)throw Error('Configuración de cuenta no reconocida');
+ return Buffer.concat([buf.subarray(0,bom),Buffer.from(lines.join(raw.includes('\r\n')?'\r\n':'\n'),encoding)]);
+}
+
+function hasAccount(file){try{const b=fs.readFileSync(file);if(b.length>2*1024*1024)return false;const t=b[0]===255&&b[1]===254?b.subarray(2).toString('utf16le'):b.toString('utf8');const settings=t.match(/\[Settings\]([\s\S]*?)(?=\n\[|$)/i)?.[1]||'';const id=settings.match(/^accountId=(\d+)\s*$/mi)?.[1];return !!id&&Number(id)>0&&new RegExp('^\\[Account'+id+'\\]\\s*$','mi').test(t);}catch{return false;}}
 function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.platform}){
- const {stageEngine,verifyRuntime}=require('./phone-bundle');
- const dest=path.join(path.dirname(file),'InfinitySip-native');
- function saveExe(x){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify({exe:x}));return x;}
- function exe(){try{const x=JSON.parse(fs.readFileSync(file,'utf8')).exe;return typeof x==='string'&&path.isAbsolute(x)&&path.basename(x).toLowerCase()==='infinitysip.exe'&&verifyRuntime(path.dirname(x))?x:'';}catch{return '';}}
- function state(){const x=ensurePortable();let data={updates:'unknown',logs:[]};if(x){try{const ini=path.join(path.dirname(x),'InfinitySip.ini');if(fs.statSync(ini).size<=2*1024*1024)data=parseIni(fs.readFileSync(ini));}catch{}}return {configured:!!x,bundled:!!bundledDir&&fs.existsSync(path.join(bundledDir,'InfinitySip.exe')),admin:!!isAdmin(),windows:platform==='win32',...data};}
- function ensurePortable(){const old=exe();if(old||platform!=='win32')return old;try{if(fs.existsSync(file))return '';if(fs.existsSync(dest)){return verifyRuntime(dest)?saveExe(path.join(dest,'InfinitySip.exe')):'';}if(bundledDir&&fs.existsSync(path.join(bundledDir,'InfinitySip.exe')))return saveExe(stageEngine(bundledDir,dest));}catch{}return '';}
- async function configure(){if(platform!=='win32'||!isAdmin())return false;const r=await dialog.showOpenDialog(host,{title:'Seleccionar InfinitySip autorizado',properties:['openFile'],filters:[{name:'InfinitySip',extensions:['exe']}]});const x=r.filePaths?.[0];if(r.canceled||!isAdmin()||!x||!path.isAbsolute(x)||path.basename(x).toLowerCase()!=='infinitysip.exe'||!verifyRuntime(path.dirname(x)))return false;const ok=await dialog.showMessageBox(host,{type:'warning',message:'¿Vincular esta instalación local autorizada?',detail:'No se copiarán credenciales ni archivos del programa al navegador.',buttons:['Cancelar','Vincular'],defaultId:0,cancelId:0});if(ok.response!==1||!isAdmin()||!verifyRuntime(path.dirname(x)))return false;fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify({exe:x}));return true;}
- async function native(){const x=ensurePortable();if(!x||platform!=='win32')return false;return new Promise(resolve=>{try{const p=spawn(x,[],{cwd:path.dirname(x),shell:false,detached:true,stdio:'ignore'});p.once('error',()=>resolve(false));p.once('spawn',()=>{p.unref();resolve(true);});}catch{resolve(false);}});}
+ const {stageEngine,verifyRuntime,roseManifest,verifyClean}=require('./phone-bundle');
+ const dest=path.join(path.dirname(file),'InfinitySip-native'),roseDest=path.join(path.dirname(file),'ChanelSip-native');
+ function selection(){try{return JSON.parse(fs.readFileSync(file,'utf8'))||{};}catch{return {};}}
+ function saveSelection(v){fs.mkdirSync(path.dirname(file),{recursive:true});const temp=file+'.'+process.pid+'.tmp';try{fs.writeFileSync(temp,JSON.stringify(v),{flag:'wx'});fs.renameSync(temp,file);}finally{fs.rmSync(temp,{force:true});}}
+ function saveExe(x,mode='linked'){saveSelection({exe:x,mode});return x;}
+ function exe(){try{const x=selection().exe;return typeof x==='string'&&path.isAbsolute(x)&&path.basename(x).toLowerCase()==='infinitysip.exe'&&verifyRuntime(path.dirname(x))?x:'';}catch{return '';}}
+ function state(){const x=ensurePortable();let data={updates:'unknown',logs:[]};if(x){try{const ini=path.join(path.dirname(x),'InfinitySip.ini');if(fs.statSync(ini).size<=2*1024*1024)data=parseIni(fs.readFileSync(ini));}catch{}}const mode=selection().mode||'linked';return {configured:!!x,accountConfigured:!!x&&hasAccount(path.join(path.dirname(x),'InfinitySip.ini')),selection:mode,bundled:!!bundledDir&&fs.existsSync(path.join(bundledDir,'InfinitySip.exe')),admin:!!isAdmin(),windows:platform==='win32',...data};}
+ function ensurePortable(){const old=exe();if(old||platform!=='win32'||selection().mode==='unlinked')return old;try{if(fs.existsSync(file)&&selection().mode!=='bundled'&&selection().exe&&fs.existsSync(selection().exe))return '';if(fs.existsSync(roseDest)){return verifyRuntime(roseDest)?saveExe(path.join(roseDest,'InfinitySip.exe'),'bundled'):'';}if(fs.existsSync(dest)){return verifyRuntime(dest)?saveExe(path.join(dest,'InfinitySip.exe')):'';}if(bundledDir&&fs.existsSync(path.join(bundledDir,'InfinitySip.exe')))return saveExe(stageEngine(bundledDir,roseDest),'bundled');}catch{}return '';}
+ async function configure(){if(platform!=='win32'||!isAdmin())return false;const r=await dialog.showOpenDialog(host,{title:'Seleccionar InfinitySip autorizado',properties:['openFile'],filters:[{name:'InfinitySip',extensions:['exe']}]});const x=r.filePaths?.[0];if(r.canceled||!isAdmin()||!x||!path.isAbsolute(x)||path.basename(x).toLowerCase()!=='infinitysip.exe'||!verifyRuntime(path.dirname(x)))return false;const ok=await dialog.showMessageBox(host,{type:'warning',message:'¿Vincular esta instalación local autorizada?',detail:'No se copiarán credenciales ni archivos del programa al navegador.',buttons:['Cancelar','Vincular'],defaultId:0,cancelId:0});if(ok.response!==1||!isAdmin()||!verifyRuntime(path.dirname(x)))return false;saveExe(x);return true;}
+ async function launch(minimized=false){const x=ensurePortable();if(platform!=='win32'||startingEngine||resettingAccount||selection().mode==='unlinked'||minimized&&!x)return false;if(minimized&&!hasAccount(path.join(path.dirname(x),'InfinitySip.ini')))return false;startingEngine=true;try{const probe=await control('probe');if(probe.reason!=='probe')return false;if(probe.processCount>0){if(minimized)return false;let n=await control('state');if(n.reason==='identify-panel')n=await control('identify');if(!n.available)return false;let approval=0;if(n.external){if(!await confirmExternal())return false;approval=n.pid;}return (await control('show',approval)).actionOk===true;}if(!x)return false;return await new Promise(resolve=>{try{const p=spawn(x,[],{cwd:path.dirname(x),shell:false,detached:true,stdio:'ignore'});p.once('error',()=>resolve(false));p.once('spawn',()=>{p.unref();resolve(true);});}catch{resolve(false);}});}finally{startingEngine=false;}}
+ async function native(){return launch(false);}
+ async function startBackground(){const x=ensurePortable();if(!x||!hasAccount(path.join(path.dirname(x),'InfinitySip.ini'))||selection().mode==='unlinked')return false;const started=await launch(true);for(let i=0;i<(started?5:1);i++){if(started)await new Promise(resolve=>setTimeout(resolve,650));const n=await control('state');if(n.available){if(!n.external)await control('background');return true;}if(n.reason==='identify-panel'){const identified=await control('identify');if(identified.available){if(!identified.external)await control('background');return true;}}if(n.reason==='ambiguous')break;}return started;}
+ async function unlink(){if(platform!=='win32'||!exe())return false;const ok=await dialog.showMessageBox(host,{type:'question',message:'¿Desvincular el teléfono actual?',detail:'Solo se elimina la asociación con Chanel Browser. No se borran cuentas ni archivos, no se cierra el SIP y no se corta ninguna llamada. Para cambiar de motor, termina la llamada y sal del SIP anterior desde su bandeja.',buttons:['Cancelar','Desvincular'],defaultId:0,cancelId:0});if(ok.response!==1)return false;saveSelection({mode:'unlinked'});return true;}
+ async function useBundled(){if(platform!=='win32'||!bundledDir)return false;const probe=await controlRaw('probe');if(probe.reason!=='probe'||probe.processCount!==0)return false;const chosenDir=fs.existsSync(roseDest)?roseDest:verifyRuntime(dest,roseManifest)?dest:roseDest;const existing=fs.existsSync(chosenDir);if(existing&&!verifyRuntime(chosenDir,roseManifest))return false;if(!existing&&!verifyClean(bundledDir,roseManifest))return false;const ok=await dialog.showMessageBox(host,{type:'question',message:'¿Usar Chanel SIP incluido?',detail:existing?'Se volverá a usar la copia local de Chanel SIP, conservando su cuenta.':'Se preparará Chanel SIP con una configuración limpia. Configura tu cuenta original una sola vez. El teléfono anterior y sus datos no se modificarán.',buttons:['Cancelar','Usar Chanel SIP'],defaultId:0,cancelId:0});if(ok.response!==1)return false;const check=await controlRaw('probe');if(check.reason!=='probe'||check.processCount!==0)return false;const x=existing?path.join(chosenDir,'InfinitySip.exe'):stageEngine(bundledDir,roseDest,roseManifest);saveExe(x,'bundled');return true;}
  async function activate(){if(platform!=='win32'||!isAdmin()||!bundledDir||exe())return false;
  const dest=path.join(path.dirname(file),'InfinitySip-native');
  if(fs.existsSync(dest))return false;const ok=await dialog.showMessageBox(host,{type:'question',message:'¿Activar el motor InfinitySip incluido?',detail:'Se prepara una instalación local sin cuentas ni historial. Si ya tienes InfinitySip configurado, cancela y vincula la instalación existente para conservar tus datos.',buttons:['Cancelar','Activar'],defaultId:0,cancelId:0});if(ok.response!==1||!isAdmin()||exe())return false;
@@ -24,6 +50,29 @@ function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.p
  const ok=await dialog.showMessageBox(host,{type:'question',message:'¿Instalar InfinitySip original sin cuentas ni historial?',detail:'Se comprobarán los 19 archivos mediante SHA-256. No se sustituye una instalación existente.',buttons:['Cancelar','Instalar'],defaultId:0,cancelId:0});
  if(ok.response!==1||ensurePortable()||fs.existsSync(file))return false;
  saveExe(stageEngine(source,dest));return true;}
- return {state,configure,native,activate,importClean};
+ const helper=process.resourcesPath&&fs.existsSync(path.join(process.resourcesPath,'app.asar.unpacked','app','native','ChanelPhoneNative.exe'))?path.join(process.resourcesPath,'app.asar.unpacked','app','native','ChanelPhoneNative.exe'):path.join(__dirname,'native','ChanelPhoneNative.exe');
+ const controlRaw=require('./phone-native').createNative({getExe:()=>exe()||path.join(dest,'InfinitySip.exe'),targetOnly:()=>selection().mode==='bundled',helper,platform});
+ async function control(action='state',approval=0,number=''){if(selection().mode==='unlinked')return {available:false,reason:'unlinked'};ensurePortable();return controlRaw(action,approval,number);}
+ async function resetAccount(){
+  if(platform!=='win32'||resettingAccount||startingEngine||selection().mode!=='bundled')return 'unavailable';
+  const x=exe();if(!x||!verifyRuntime(path.dirname(x),roseManifest))return 'unavailable';
+  const dir=path.dirname(x);if(![roseDest,dest].some(d=>path.resolve(d)===path.resolve(dir)))return 'unavailable';
+  const ini=path.join(dir,'InfinitySip.ini');
+  if(!hasAccount(ini))return 'unavailable';
+  resettingAccount=true;
+  try{
+   const check=await controlRaw('probe');if(check.reason!=='probe'||check.processCount!==0)return 'running';
+   const r=await dialog.showMessageBox(host,{type:'warning',title:'Eliminar cuenta SIP',message:'¿Eliminar las cuentas SIP de Chanel SIP?',detail:'Se borrarán los datos de acceso de la copia local incluida. El historial, los contactos y los ajustes de audio se conservarán. No se podrá recuperar la contraseña desde el navegador.',buttons:['Cancelar','Eliminar cuenta'],defaultId:0,cancelId:0});
+   if(r.response!==1)return 'cancelled';
+   if(exe()!==x||selection().mode!=='bundled'||!verifyRuntime(dir,roseManifest)||fs.realpathSync(ini)!==path.join(fs.realpathSync(dir),'InfinitySip.ini'))return 'unavailable';
+   const before=fs.readFileSync(ini),after=withoutAccounts(before);
+   const checkAgain=await controlRaw('probe');if(checkAgain.reason!=='probe'||checkAgain.processCount!==0||!fs.readFileSync(ini).equals(before))return 'running';
+   const temp=ini+'.'+process.pid+'.reset.tmp';
+   try{fs.writeFileSync(temp,after,{flag:'wx'});fs.renameSync(temp,ini);}finally{fs.rmSync(temp,{force:true});}
+   return 'done';
+  }finally{resettingAccount=false;}
+ }
+ async function confirmExternal(){const r=await dialog.showMessageBox(host,{type:'question',message:'¿Controlar el InfinitySip original que está abierto?',detail:'Hay otra copia verificada del teléfono en esta sesión de Windows. Confirma que corresponde a tu llamada. No se cambiarán cuentas ni servidores.',buttons:['Cancelar','Usar teléfono abierto'],defaultId:0,cancelId:0});return r.response===1;}
+ return {state,configure,native,startBackground,activate,importClean,control,confirmExternal,unlink,useBundled,resetAccount};
 }
-module.exports={parseIni,createBridge};
+module.exports={parseIni,createBridge,hasAccount,withoutAccounts};

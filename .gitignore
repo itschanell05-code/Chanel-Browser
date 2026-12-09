@@ -15,3 +15,5 @@ InfinitySip-native/
 **/InfinitySip.ini
 **/Contacts.xml
 *.rar
+
+/app/native/ChanelPhoneNative.exe

@@ -1,0 +1,19 @@
+'use strict';
+const assert=require('node:assert/strict'),{normalize,createNative,ACTIONS}=require('../app/phone-native');
+assert(!normalize(null).available);
+assert.deepEqual(normalize({available:false,reason:'ambiguous'}),{available:false,reason:'ambiguous'});
+assert.equal(normalize({available:true,status:'connected',canHangup:true,speakerLevel:55,micMuted:false}).status,'connected');
+assert.equal(normalize({available:true,status:'connected',canHangup:true,speakerLevel:55,micMuted:false}).speakerLevel,55);
+assert.equal(normalize({available:true,status:'private text',speakerLevel:101,micMuted:'yes'}).status,'unknown');
+assert.equal(normalize({available:true,speakerLevel:-1}).speakerLevel,null);
+assert(ACTIONS.has('dial'));assert(ACTIONS.has('identify'));assert(!ACTIONS.has('exec'));assert(!ACTIONS.has('hide'));
+assert(!JSON.stringify(normalize({available:true,phone:'PRIVATE',password:'PRIVATE',status:'PRIVATE'})).includes('PRIVATE'));
+(async()=>{const disabled=createNative({getExe:()=>{throw Error('must not execute')},helper:'none',platform:'linux'});assert(!(await disabled('hangup')).available);console.log('Native phone: allowlist, safe output and platform isolation OK');})().catch(e=>{console.error(e);process.exitCode=1});
+
+assert(ACTIONS.has('background'));assert.equal(normalize({available:true,foregroundNative:true,backgroundOk:true}).backgroundOk,true);assert.equal(normalize({available:true,foregroundNative:true}).foregroundNative,true);
+
+assert.equal(normalize({available:true,panelKey:'123:456:789:10'}).panelKey,'123:456:789:10');assert.equal(normalize({available:true,panelKey:'invalid'}).panelKey,'');assert.equal(normalize({available:false,reason:'identify-panel'}).reason,'identify-panel');assert.equal(normalize({available:false,reason:'panel-changed'}).reason,'panel-changed');
+
+assert.equal(normalize({available:true,canDial:true}).canDial,true);assert.equal(normalize({available:true,canDial:'true'}).canDial,false);
+
+const nativeSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'../native/ChanelPhoneNative.cs'),'utf8');assert(nativeSource.includes('WakeForHangup(p,'));assert(nativeSource.includes('SameRoot(original,q)'));assert(nativeSource.includes('SendMessageTimeout(h,0x00F5'));assert(nativeSource.includes('IsWindowVisible(h)'));assert(nativeSource.includes('SetForegroundWindow(p.Root)'));assert(!nativeSource.includes('end.Invoke();'));console.log('Hangup: restore verified window, check native button and dispatch one click');
