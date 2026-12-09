@@ -197,3 +197,5 @@ body[data-density=compact] .toolbar .cluster button{width:27px;min-width:27px}
 body[data-density=compact] #addressform{height:32px}
 @media(max-width:1150px){.toolbar{grid-template-columns:auto minmax(100px,1fr) auto;gap:8px;padding-inline:10px}.toolbar-leading{gap:6px}.toolbar .action-capsule{gap:1px}.toolbar .cluster button{width:28px;min-width:28px}.tabbar{padding-inline:10px}}
 @media(max-width:930px){.toolbar{gap:5px}.toolbar-leading{gap:5px}.traffic-lights{gap:5px;margin-right:1px}.toolbar .sidebar-toggle{width:31px}.toolbar .action-capsule #zoom{width:35px;min-width:35px}.mac-menubar button{padding-inline:6px}}
+
+.reference-unlock{display:flex;align-items:center;gap:8px;margin:8px 0 12px;padding:10px;border:1px solid var(--line);border-radius:12px}.reference-unlock input{flex:1;min-width:0}.reference-unlock .primary{white-space:nowrap}.function-item+.function-item{margin-top:10px}
