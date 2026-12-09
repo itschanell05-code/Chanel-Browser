@@ -12,7 +12,7 @@ function createReferenceCopy(clipboard,{now=Date.now}={}){
    if(!Array.isArray(v?.rows)||v.rows.length!==2)return {error:'Se requieren dos filas.'};
    const rows=v.rows.map(r=>({name:clean(r?.name),mask:clean(r?.mask)}));
    if(rows.some(r=>!r.name||!r.mask))return {error:'Datos incompletos.'};
-   const ticket=crypto.randomUUID();tx={owner,ticket,rows,original:clipboard.readText(),owned:'',touched:false,numbers:[],expires:now()+10000,marker:'',step:-1};timer=setTimeout(cancel,10000);timer.unref?.();return {ticket};
+   const ticket=crypto.randomUUID();tx={owner,ticket,rows,original:clipboard.readText(),owned:'',touched:false,numbers:[],expires:now()+15000,marker:'',step:-1};timer=setTimeout(cancel,15000);timer.unref?.();return {ticket};
   }
   if(!tx||tx.owner!==owner||v?.ticket!==tx.ticket)return {error:'Copia no disponible.'};
   if(now()>tx.expires){cancel();return {error:'Tiempo agotado.'};}
@@ -22,7 +22,7 @@ function createReferenceCopy(clipboard,{now=Date.now}={}){
    tx.step=v.index;tx.marker='CHANEL-'+crypto.randomUUID();clipboard.writeText(tx.marker);tx.owned=tx.marker;tx.touched=true;return {ok:true};
   }
   if(cmd==='poll'&&tx.step===v.index&&v.index===tx.numbers.length&&v.index<2){
-   const value=clipboard.readText(),n=phone(value);if(value!==tx.marker&&matches(n,tx.rows[v.index].mask)){tx.numbers.push(n);tx.owned=value;return {ok:true};}return {ok:false};
+   const value=clipboard.readText(),n=phone(value);if(value!==tx.marker&&matches(n,tx.rows[v.index].mask)){tx.numbers.push(n);tx.owned=value;return {ok:true};}return {ok:false,reason:value===tx.marker?'unchanged':n?'mismatch':'invalid'};
   }
   if(cmd==='finish'&&tx.numbers.length===2){
    if(clipboard.readText()!==tx.owned){cancel();return {error:'El portapapeles cambió.'};}
