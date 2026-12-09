@@ -54,6 +54,7 @@ internal static class NativePhone {
    File.WriteAllText(file+".tmp",identity+"|"+HookKinds[kind]+"|"+key,Encoding.ASCII);
    File.Move(file+".tmp",file+".evt");
    foreach(var old in Directory.GetFiles(events,"*.evt").OrderByDescending(x=>x).Skip(128))try{File.Delete(old);}catch{}
+   foreach(var old in Directory.GetFiles(events,"*.repaired").OrderByDescending(x=>x).Skip(128))try{File.Delete(old);}catch{}
    return 0;
   }finally{foreach(var proc in matches)proc.Dispose();}
  }
@@ -83,8 +84,12 @@ internal static class NativePhone {
  static bool RecoverIdleControls(Panel p,string target){
   if(!MainPanel(p)||ConfigurationOpen(p)||!IdleStatus(Status(p))||!EmptyDialer(p)||!EndButton(p))return false;
   // Only repair the local dialer's visibility after a matching engine callback, never from a timer or from command delivery.
-  var events=ReadEvents(p,target);if(!FinishedEvents(events)||DateTime.UtcNow.Ticks-events.Last().Time<TimeSpan.FromMilliseconds(800).Ticks||DateTime.UtcNow.Ticks-events.Last().Time>TimeSpan.FromMinutes(2).Ticks)return false;
+  var events=ReadEvents(p,target);if(!FinishedEvents(events)||DateTime.UtcNow.Ticks-events.Last().Time<TimeSpan.FromMilliseconds(800).Ticks||DateTime.UtcNow.Ticks-events.Last().Time>TimeSpan.FromSeconds(12).Ticks)return false;
   var call=AnySibling(p,1022,"Button");IntPtr end;if(call==IntPtr.Zero||!p.Controls.TryGetValue(1055,out end))return false;
+  var check=ReadEvents(p,target);if(!FinishedEvents(check)||check.Last().Time!=events.Last().Time||!IdleStatus(Status(p))||!EmptyDialer(p))return false;
+  // A persistent per-event marker prevents repeatedly repairing the same stale event during a subsequent call.
+  var marker=Path.Combine(Path.GetDirectoryName(target),"ChanelSip-events",events.Last().Time.ToString()+".repaired");
+  try{using(var mark=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None)){} }catch{return false;}
   // Do not reveal the main window; only repair its two child controls.
   ShowWindowAsync(end,0);ShowWindowAsync(call,8);
   for(int i=0;i<5;i++){System.Threading.Thread.Sleep(50);if(!EndButton(p)&&VisibleWithin(call,p.Root)){p.Active=false;return true;}}
