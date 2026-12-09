@@ -41,7 +41,7 @@ internal static class NativePhone {
   }catch{return false;}
  }
  static List<IntPtr> Windows(int pid,IntPtr root){var list=new List<IntPtr>();EnumProc cb=delegate(IntPtr h,IntPtr d){uint p;GetWindowThreadProcessId(h,out p);if(p==(uint)pid)list.Add(h);return true;};if(root==IntPtr.Zero)EnumWindows(cb,IntPtr.Zero);else EnumChildWindows(root,cb,IntPtr.Zero);return list;}
- sealed class Panel{public IntPtr Root;public Dictionary<int,IntPtr> Controls;public List<IntPtr> Children;public int Pid;public bool External;}
+ sealed class Panel{public IntPtr Root;public Dictionary<int,IntPtr> Controls;public List<IntPtr> Children;public int Pid;public bool External;public bool Visible,Active,Full;public string Key;}
  static List<Panel> Panels(string target,bool external){
   var result=new List<Panel>();
   foreach(var p in Process.GetProcessesByName("InfinitySip"))using(p){if(!Exact(p,target))continue;
@@ -55,10 +55,39 @@ internal static class NativePhone {
      var map=a.ToDictionary(GetDlgCtrlID,h=>h);
      if(map.Any(x=>ClassName(x.Value)!=(x.Key>=1143?"msctls_trackbar32":"Button")))continue;
      if(!endVisible&&(!full||!VisibleWithin(map[1018],root)||!VisibleWithin(map[1019],root)))continue;
-     result.Add(new Panel{Root=root,Controls=map,Children=children,Pid=p.Id,External=external});
+     var panel=new Panel{Root=root,Controls=map,Children=children,Pid=p.Id,External=external,Visible=IsWindowVisible(root),Full=full,Key=p.Id.ToString()+":"+p.StartTime.ToUniversalTime().Ticks.ToString()+":"+root.ToInt64().ToString()+":"+g.Key.ToInt64().ToString()};panel.Active=Pattern(panel,1055,InvokePattern.Pattern)!=null;result.Add(panel);
     }
    }
   }return result;
+ }
+ // Internal hidden template dialogs may expose enabled buttons too. Never let them compete with a visible phone.
+ static List<Panel> PreferFull(List<Panel> items){return items.GroupBy(p=>new{p.Pid,p.Root}).SelectMany(g=>g.Any(x=>x.Full)?g.Where(x=>x.Full):g).ToList();}
+ static List<Panel> Select(List<Panel> all,string remembered){
+  var visibleActive=PreferFull(all.Where(p=>p.Visible&&p.Active).ToList());
+  if(visibleActive.Count>0)return visibleActive;
+  var known=all.Where(p=>p.Key==remembered).ToList();
+  if(known.Count==1&&known[0].Active)return known;
+  var visibleFull=all.Where(p=>p.Visible&&p.Full).ToList();
+  if(visibleFull.Count>0)return visibleFull;
+  if(known.Count==1&&known[0].Full)return known;
+  // A hidden window that was never identified must not be used for destructive actions.
+  return new List<Panel>();
+ }
+ static int SelfTest(){
+  var real=new Panel{Pid=1,Root=new IntPtr(10),Key="real",Visible=true,Active=true,Full=true};
+  var template=new Panel{Pid=1,Root=new IntPtr(20),Key="template",Visible=false,Active=true,Full=true};
+  var partial=new Panel{Pid=1,Root=new IntPtr(10),Key="partial",Visible=true,Active=true};
+  var other=new Panel{Pid=2,Root=new IntPtr(30),Key="other",Visible=true,Active=true,Full=true};
+  if(Select(new List<Panel>{template,real,partial},"").Single()!=real) return 2;
+  if(Select(new List<Panel>{real,other,template},"").Count!=2)return 3;
+  real.Visible=false;
+  if(Select(new List<Panel>{template,real},"real").Single()!=real)return 4;
+  if(Select(new List<Panel>{template,real},"").Count!=0)return 5;
+  real.Active=false;real.Visible=true;
+  if(Select(new List<Panel>{template,real},"").Single()!=real)return 6;
+  real.Visible=false;
+  if(Select(new List<Panel>{template,real},"real").Single()!=real)return 7;
+  Console.WriteLine("Phone selection regression tests passed");return 0;
  }
  static object Pattern(Panel p,int id,AutomationPattern pattern){try{IntPtr h;if(!p.Controls.TryGetValue(id,out h)||!IsWindowEnabled(h)||!VisibleWithin(h,p.Root))return null;object o;return AutomationElement.FromHandle(h).TryGetCurrentPattern(pattern,out o)?o:null;}catch{return null;}}
  static string Status(Panel p){var states=new HashSet<string>();Action<string> add=s=>{var m=Regex.Match(s??"",@"^\s*(Connected|Calling|Online|Offline|Ringing|Disconnected|Connecting|Registered|Unregistered|Ready|Busy)\b",RegexOptions.IgnoreCase);if(m.Success)states.Add(m.Groups[1].Value.ToLowerInvariant());};
@@ -72,15 +101,16 @@ internal static class NativePhone {
  static void Print(object data){Console.WriteLine(new JavaScriptSerializer().Serialize(data));}
  [MTAThread] static int Main(string[] args){
   try{
-   if(args.Length!=4)throw new ArgumentException();string target=Path.GetFullPath(args[0]);if(!String.Equals(Path.GetFileName(target),"InfinitySip.exe",StringComparison.OrdinalIgnoreCase))throw new ArgumentException();
+   if(args.Length==1&&args[0]=="--self-test")return SelfTest();
+   if(args.Length!=5)throw new ArgumentException();string target=Path.GetFullPath(args[0]);if(!String.Equals(Path.GetFileName(target),"InfinitySip.exe",StringComparison.OrdinalIgnoreCase))throw new ArgumentException();
    string action=args[1];int approvedPid=0;Int32.TryParse(args[2],out approvedPid);
    if(action=="probe"){int count=0;bool own=false;foreach(var proc in Process.GetProcessesByName("InfinitySip"))using(proc){try{if(proc.SessionId!=Process.GetCurrentProcess().SessionId)continue;count++;if(Exact(proc,target))own=true;}catch{count++;}}Print(new{available=false,reason="probe",processCount=count,ownRunning=own});return 0;}
    var all=Panels(args[3]=="selected"?target:null,false);
-   // Prefer the uniquely visible, enabled End Call control. If several exist, do not guess.
-   var active=all.Where(x=>Pattern(x,1055,InvokePattern.Pattern)!=null).ToList();
-   var candidates=active.Count>0?active:all.Where(x=>x.Controls.Count==Ids.Length).ToList();
-   if(candidates.Count>1&&active.Count==0){var visible=candidates.Where(x=>IsWindowVisible(x.Root)).ToList();if(visible.Count==1)candidates=visible;}
-   if(candidates.Count!=1){Print(new{available=false,reason=candidates.Count>1?"ambiguous":"no-visible-panel"});return 0;}
+   string remembered=args[4];
+   var candidates=Select(all,remembered);
+   if(candidates.Count!=1){Print(new{available=false,reason=candidates.Count>1?"ambiguous":all.Count>0?"identify-panel":"no-visible-panel"});return 0;}
+   // A user action must target exactly the panel from the last state response.
+   if(action!="state"&&action!="background"&&candidates[0].Key!=remembered){Print(new{available=false,reason="panel-changed"});return 0;}
    var p=candidates[0];using(var proc=Process.GetProcessById(p.Pid)){p.External=!Exact(proc,target);}
    var status=Status(p);var end=Pattern(p,1055,InvokePattern.Pattern) as InvokePattern;
    if(action!="state"&&action!="background"&&p.External&&approvedPid!=p.Pid){Print(new{available=false,reason="external-confirmation"});return 0;}
@@ -99,7 +129,7 @@ internal static class NativePhone {
     default:throw new ArgumentException();
    }
    if(action!="state"&&action!="background"&&action!="show")backgroundOk=Background(p);
-   Print(new{available=true,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),backgroundOk=backgroundOk,status=Status(p),canHangup=Pattern(p,1055,InvokePattern.Pattern)!=null,speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=true});return 0;
+   Print(new{available=true,panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),backgroundOk=backgroundOk,status=Status(p),canHangup=Pattern(p,1055,InvokePattern.Pattern)!=null,speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=true});return 0;
   }catch{Print(new{available=false,reason="native-unavailable"});return 1;}
  }
 }
