@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const f=require('../app/functions/registry');
 assert.equal(f.cleanPrefs(null).dock,true);
-assert.deepEqual(f.cleanPrefs({dock:false,never:['https://cc.cashimax.com','https://outside.invalid','https://cc.cashimax.com']}),{dock:false,references:false,never:['https://cc.cashimax.com']});
+assert.deepEqual(f.cleanPrefs({dock:false,never:['https://cc.cashimax.com','https://outside.invalid','https://cc.cashimax.com']}),{powerText:false,shortcuts:[{key:'nn',text:'no contesta'}],dock:false,references:false,never:['https://cc.cashimax.com']});
 for(const host of f.hosts){assert.equal(f.supported('https://'+host+'/work'),true);assert.equal(f.supported('https://'+host+'.outside.invalid'),false);assert.equal(f.supported('http://'+host),false);}
 assert.equal(f.supported('https://mail.google.com/'),false);
 assert.equal(f.supported('https://cc.cashimax.com:444'),false);
@@ -53,3 +53,6 @@ async function verifyPortal(host){
 (async()=>{await verifyTransaction();for(const host of f.hosts)await verifyPortal(host);console.log('Referencias: activación, clic de tabla, renderizado dinámico, copia única y desactivación en tres portales simulados OK');})().catch(e=>{console.error(e);process.exitCode=1;});
 
 assert(matches('5550000123','555****23'));assert(matches('6660000456','666****56'));assert(!matches('6660000456','555****23'));assert(pre.includes('executeJavaScriptInIsolatedWorld(1003,[{code}],true)'));
+
+assert.equal(f.cleanPrefs(null).powerText,false);assert.deepEqual(f.cleanShortcuts([{key:'NN',text:' no contesta '},{key:'nn',text:'duplicado'},{key:'bad key',text:'x'}]),[{key:'nn',text:'no contesta'}]);assert.deepEqual(f.cleanPrefs({shortcuts:[]}).shortcuts,[]);
+assert(pre.includes("ipcRenderer.on('ne:power-text'"));assert(pre.includes("e.inputType!=='insertText'"));assert(pre.includes("field.setRangeText"));assert(pre.includes("input[type=\"password\"]"));assert(main.includes("lastShellSig!==sig"));assert(main.includes("visible&&t.lastBounds"));assert(dock.includes("clearTimeout(syncTimer)"));
