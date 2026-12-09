@@ -18,7 +18,7 @@ function reconcileEvent(s,n,call,now=Date.now()){
  const exact=crypto.createHash('sha256').update(number.replace(/^\+/,'')).digest('hex')===n.eventCaller;
  // Portal click-to-call may use a different remote SIP identity. Only a tracked call
  // on the same verified single-mode process, after its own end event, can use this fallback.
- return exact||(!s.manualNumber&&!!call&&s.seenActive&&!!s.processKey&&s.processKey===processKey(n)&&n.eventAt>=since);
+ return exact||(!s.manualNumber&&!!call&&s.seenActive&&!!s.processKey&&s.processKey===processKey(n)&&n.eventAt>=since&&n.eventStartedAt>=since-3000&&n.eventStartedAt<=n.eventAt);
 }
 function projectFinished(s,n,call){
  if(!s.finishedProcess||!n?.available||n.external)return n;
