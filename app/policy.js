@@ -8,7 +8,7 @@ function validate(x){if(!x||!Array.isArray(x.domains)||x.domains.length>300||x.d
 function apply(x){config=validate(x);return config;}
 function allowed(raw){try{const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.port)return false;return config.domains.some(d=>{const i=d.indexOf('/');if(i<0)return u.hostname===d;const p=d.slice(i);return u.hostname===d.slice(0,i)&&(u.pathname===p.slice(0,-1)||u.pathname.startsWith(p));});}catch{return false;}}
 // Additional Google resources are frame-only, scoped to an already authorized Google page.
-const googleRoots=new Set(['mail.google.com','chat.google.com','meet.google.com','accounts.google.com','account.google.com','myaccount.google.com','ogs.google.com']);
+const googleRoots=new Set(['mail.google.com','chat.google.com','meet.google.com','accounts.google.com','account.google.com','myaccount.google.com','ogs.google.com','docs.google.com','drive.google.com','sheets.google.com','slides.google.com']);
 function secureURL(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port?u:null;}catch{return null;}}
 // Native Copy buttons: only sanitized writes from the three authorized work portals.
 // Never grant clipboard reads or cross-origin frame access.
@@ -30,6 +30,7 @@ function workspacePermission(permission,requester,top,details={}){
  return true;
 }
 function googleContext(raw){const u=secureURL(raw);return !!u&&googleRoots.has(u.hostname)&&allowed(raw);}
+function workspaceContentContext(raw){const u=secureURL(raw);return !!u&&allowed(raw)&&['mail.google.com','chat.google.com','docs.google.com','drive.google.com','sheets.google.com','slides.google.com'].includes(u.hostname);}
 function googleChatContext(raw){const u=secureURL(raw);return !!u&&['chat.google.com','mail.google.com'].includes(u.hostname)&&allowed(raw);}
 // Workspace network catalog: Google's documented Gmail/Drive/Meet dependencies
 // plus Chat attachment sandboxes. These are NOT address-bar allowlist entries.
@@ -44,7 +45,7 @@ const workspaceExact=new Set([
  'www.google-analytics.com','s.ytimg.com','i.ytimg.com','yt3.ggpht.com',
  'www.google.com','google.com','accounts.youtube.com','workspace.google.com','gmail.com','www.gmail.com','gsi.google.com','notifications.google.com',
  'calendar.google.com','tasks.google.com','keep.google.com','people.google.com',
- 'photos.google.com','fonts.googleapis.com','fonts.gstatic.com','scf.usercontent.goog'
+ 'photos.google.com','admin.google.com','g.co','fonts.googleapis.com','fonts.gstatic.com','scf.usercontent.goog'
 ]);
 const workspaceSuffixes=['googleusercontent.com','usercontent.google.com','usercontent.goog','googleapis.com','gstatic.com','gvt1.com','gvt2.com','googledrive.com','drive.google.com','docs.google.com','sites.google.com','googlegroups.com','client-channel.google.com','googlevideo.com','ggpht.com','ytimg.com','withgoogle.com'];
 function workspaceHost(h){
@@ -60,7 +61,7 @@ function workspaceFrameURL(raw){
  return true;
 }
 const pdfExtension='mhjfbmdgcfjbbpaeojofohoefgiehjai';
-function pdfFrame(raw,top){try{const u=new URL(raw);return googleChatContext(top)&&u.protocol==='chrome-extension:'&&u.hostname===pdfExtension&&!u.username&&!u.password&&!u.port;}catch{return false;}}
+function pdfFrame(raw,top){try{const u=new URL(raw);return workspaceContentContext(top)&&u.protocol==='chrome-extension:'&&u.hostname===pdfExtension&&!u.username&&!u.password&&!u.port;}catch{return false;}}
 function pdfResource(raw,top,frameURL){
  if(pdfFrame(raw,top))return true;
  if(!pdfFrame(frameURL,top))return false;
@@ -75,8 +76,8 @@ function workspaceViewer(raw){
   return /^\/(?:file\/d\/|viewer(?:ng)?(?:\/|$)|uc(?:\/|$)|thumbnail(?:\/|$)|open(?:\/|$)|document\/|spreadsheets\/|presentation\/|drawings\/|embeddedfolderview(?:\/|$)|gview(?:\/|$)|embed(?:\/|$))/.test(path);
  return (h==='googleusercontent.com'||h.endsWith('.googleusercontent.com')||h==='usercontent.google.com'||h.endsWith('.usercontent.google.com')||h==='usercontent.goog'||h.endsWith('.usercontent.goog')||h==='mail-attachment.google.com');
 }
-function workspacePopup(raw,opener,top=opener){return googleChatContext(opener)&&(googleChatContext(top)||workspaceViewer(top)||top==='about:blank'||top==='')&&(workspaceViewer(raw)||(typeof raw==='string'&&raw.startsWith('blob:')&&workspaceURL(raw.slice(5))));}
-function popupFrameContext(top,opener){return googleChatContext(opener)&&workspaceViewer(top)?opener:top==='about:blank'||!top?opener:top;}
+function workspacePopup(raw,opener,top=opener){return workspaceContentContext(opener)&&(workspaceContentContext(top)||workspaceViewer(top)||top==='about:blank'||top==='')&&(workspaceViewer(raw)||(typeof raw==='string'&&raw.startsWith('blob:')&&workspaceURL(raw.slice(5))));}
+function popupFrameContext(top,opener){return workspaceContentContext(opener)&&workspaceViewer(top)?opener:top==='about:blank'||!top?opener:top;}
 function googleViewerHost(h){return h==='googleusercontent.com'||h.endsWith('.googleusercontent.com')||['scf.usercontent.goog','drive.usercontent.google.com','mail-attachment.google.com','drive.google.com','docs.google.com','www.gstatic.com','ssl.gstatic.com'].includes(h);}
 // Auxiliary login endpoints, never general Google or YouTube navigation.
 function googleAuthAux(raw){
@@ -107,13 +108,13 @@ function allowedStorageAccess(permission,requester,top,isMainFrame,embedding){
  if(e&&!allowed(embedding)&&!identity.includes(e.hostname)&&!(authContext&&authIdentity(e.hostname))&&!(googleChatContext(top)&&workspaceHost(e.hostname)))return false;
  if(authContext&&authIdentity(u.hostname))return true;
  if(googleAuthEnabled()&&identity.includes(u.hostname))return true;
- return googleChatContext(top)&&workspaceHost(u.hostname);
+ return workspaceContentContext(top)&&workspaceHost(u.hostname);
 }
 function allowedFrame(raw,topURL){
   if(allowed(raw))return true;
   const regionalContext=googleAuthEnabled()&&googleAuthTop(topURL);
   if((raw==='about:blank'||raw==='about:srcdoc')&&(allowed(topURL)||regionalContext))return true;
-  if(googleChatContext(topURL)&&typeof raw==='string'){
+  if(workspaceContentContext(topURL)&&typeof raw==='string'){
     if(raw.startsWith('blob:'))return workspaceURL(raw.slice(5));
     if(/^data:(?:image\/(?:png|jpeg|gif|webp|avif|bmp)|application\/pdf)(?:;[^,]*)?,/i.test(raw))return true;
     if(pdfFrame(raw,topURL)||workspaceFrameURL(raw))return true;
@@ -145,4 +146,4 @@ function allowedFrame(raw,topURL){
   if(h==='drive.google.com'&&/^\/(?:file\/d\/[^/]+\/preview|uc)\/?$/.test(u.pathname))return true;
   return false;
 }
-module.exports={sites,allowed,allowedFrame,googleContext,googleChatContext,allowedAuthPopup,allowedAuthTransition,allowedStorageAccess,allowedClipboardWrite,workspacePermission,workspaceURL,workspacePopup,popupFrameContext,pdfResource,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
+module.exports={sites,allowed,allowedFrame,googleContext,googleChatContext,allowedAuthPopup,allowedAuthTransition,allowedStorageAccess,allowedClipboardWrite,workspacePermission,workspaceURL,workspaceContentContext,workspaceViewer,workspacePopup,popupFrameContext,pdfResource,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
