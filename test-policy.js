@@ -94,6 +94,13 @@ for(const url of [regional,setsid,aux]){
 for(const url of ['https://youtube.com/','https://www.youtube.com/watch?v=x','https://youtu.be/x','https://m.youtube.com/','https://accounts.youtube.com/','https://www.google.com/search?q=x','https://accounts.youtube.com.evil.com/accounts/SetSID'])assert(!p.allowedAuthTransition(url,account),url);
 p.apply({...previousPolicy,domains:previousPolicy.domains.filter(d=>d!=='accounts.google.com')});
 assert(!p.allowedAuthTransition(setsid,account));p.apply(previousPolicy);
+assert(p.allowedFrame('https://ssl.gstatic.com/a','https://www.google.com/accounts/CheckCookie'));
+assert(p.allowedStorageAccess('storage-access','https://accounts.google.com','https://accounts.youtube.com/accounts/SetSID',false,'https://accounts.youtube.com'));
+assert(p.allowedStorageAccess('storage-access','https://accounts.youtube.com',account,false));
+assert(!p.allowedStorageAccess('storage-access','https://www.youtube.com',account,false));
+assert(!p.allowedStorageAccess('storage-access','https://accounts.youtube.com',portal,false));
+assert(!p.allowedStorageAccess('storage-access','https://accounts.youtube.com',account,true));
+assert(!p.allowedStorageAccess('storage-access','https://accounts.youtube.com',account,false,'https://evil.com'));
 // Clipboard writes are scoped to same-origin authorized work pages.
 for(const host of ['cc.exprescredito.com','cc.cashimax.com','cc.rapikredito.com']){
  const origin='https://'+host, page=origin+'/workbench/detail';
