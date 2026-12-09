@@ -155,11 +155,13 @@ internal static class NativePhone {
  static byte[] HangupPayload(){return Encoding.Unicode.GetBytes("/hangupall\0");}
  // MicroSIP command forwarding: dwData=1, null-terminated UTF-16 command.
  // Send only to the verified, selected process; do not start another executable or activate a window.
- static bool SendHangupCommand(Panel p,List<Panel> all,string target){
+ static bool SendHangupCommand(Panel p,List<Panel> all,string target,out string diagnostic){
+  diagnostic="SIP-DESTINO";
   if(p.External)return false;
   using(var proc=Process.GetProcessById(p.Pid)){if(!Exact(proc,target))return false;}
-  var roots=all.Where(q=>SameProcess(p,q)&&MainPanel(q)).Select(q=>q.Root).Distinct().ToList();
+  var roots=Windows(p.Pid,IntPtr.Zero).Where(h=>ClassName(h)=="SIP"&&GetWindow(h,4)==IntPtr.Zero&&SameOwner(h,p.Pid)).Distinct().ToList();
   if(roots.Count!=1||!SameOwner(roots[0],p.Pid))return false;
+  diagnostic="SIP-ENVIO";
   byte[] bytes=HangupPayload();IntPtr payload=Marshal.AllocHGlobal(bytes.Length),header=IntPtr.Zero,result;
   try{
    Marshal.Copy(bytes,0,payload,bytes.Length);
@@ -167,7 +169,9 @@ internal static class NativePhone {
    header=Marshal.AllocHGlobal(Marshal.SizeOf(typeof(CopyData)));
    Marshal.StructureToPtr(cd,header,false);
    // A zero receiver result is valid; only the SendMessageTimeout transport result is tested.
-   return SendMessageTimeout(roots[0],0x004A,IntPtr.Zero,header,2,2000,out result)!=IntPtr.Zero;
+   bool sent=SendMessageTimeout(roots[0],0x004A,IntPtr.Zero,header,2,2500,out result)!=IntPtr.Zero;
+   diagnostic=sent?"SIP-RECIBIDO":"SIP-ENVIO-"+Marshal.GetLastWin32Error().ToString();
+   return sent;
   }finally{if(header!=IntPtr.Zero)Marshal.FreeHGlobal(header);Marshal.FreeHGlobal(payload);}
  }
  static bool ConfigurationOpen(Panel p){
@@ -195,7 +199,7 @@ internal static class NativePhone {
    var p=candidates[0];using(var proc=Process.GetProcessById(p.Pid)){p.External=!Exact(proc,target);}
    var status=Status(p);
    if(action!="state"&&action!="background"&&action!="identify"&&p.External&&approvedPid!=p.Pid){Print(new{available=false,reason="external-confirmation"});return 0;}
-   bool backgroundOk=false,actionOk=true;
+   bool backgroundOk=false,actionOk=true;string hangupDiagnostic="";
    switch(action){
     case "state":break;
     case "identify":break;
@@ -208,19 +212,20 @@ internal static class NativePhone {
     case "background":if(!p.External||approvedPid==p.Pid)backgroundOk=Background(p);break;
     case "hangup":
      actionOk=false;
-     if(EndConfirmed(p)){actionOk=true;break;}
+     if(EndConfirmed(p)){actionOk=true;hangupDiagnostic="SIP-YA-FINALIZADO";break;}
      // The integrated engine handles hangup in its own command dispatcher.
      // External linked installations retain the existing per-button path.
-     if(args[3]=="selected"&&!p.External){if(!SendHangupCommand(p,all,target))break;}
-     else if(!ClickEnd(p))break;
+     if(args[3]=="selected"&&!p.External){if(!SendHangupCommand(p,all,target,out hangupDiagnostic))break;}
+     else {if(!ClickEnd(p)){hangupDiagnostic="SIP-CONTROL";break;}hangupDiagnostic="SIP-RECIBIDO";}
      int idleCount=0;
-     for(int i=0;i<24;i++){
+     for(int i=0;i<30;i++){
       System.Threading.Thread.Sleep(125);
       var next=SelectBackground(Panels(args[3]=="selected"?target:null,false),p.Key,args[3]=="selected");
       if(next.Count!=1||!SameProcess(p,next[0])){idleCount=0;continue;}
       var updated=next[0];updated.External=p.External;p=updated;
-      if(EndConfirmed(p)){if(++idleCount>=2){actionOk=true;break;}}else idleCount=0;
+      if(EndConfirmed(p)){if(++idleCount>=2){actionOk=true;hangupDiagnostic="SIP-FINALIZADO";break;}}else idleCount=0;
      }
+     if(!actionOk&&hangupDiagnostic=="SIP-RECIBIDO")hangupDiagnostic="SIP-SIN-CONFIRMAR";
      break;
     case "mic":Toggle(p,1018);break;
     case "speaker":Toggle(p,1019);break;
@@ -231,7 +236,7 @@ internal static class NativePhone {
     default:throw new ArgumentException();
    }
    // Visibility is managed separately by the browser.
-   Print(new{available=true,panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),windowVisible=IsWindowVisible(p.Root),configurationOpen=ConfigurationOpen(p),backgroundOk=backgroundOk,status=Status(p),canHangup=EndButton(p),canDial=CanDial(p,Status(p))&&!EndButton(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=actionOk});return 0;
+   Print(new{available=true,panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),windowVisible=IsWindowVisible(p.Root),configurationOpen=ConfigurationOpen(p),backgroundOk=backgroundOk,status=Status(p),canHangup=EndButton(p),canDial=CanDial(p,Status(p))&&!EndButton(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),hangupDiagnostic=hangupDiagnostic,actionOk=actionOk});return 0;
   }catch{Print(new{available=false,reason="native-unavailable"});return 1;}
  }
 }
