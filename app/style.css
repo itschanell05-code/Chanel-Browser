@@ -214,3 +214,6 @@ html.menu-host .power-text-form[hidden]{display:none!important}
 
 /* Low-power chrome: respect OS reduced-motion and avoid permanent full-window blur. */
 @media(prefers-reduced-motion:reduce){.menu-home-blur #home,.menu-home-blur #error{filter:none}}
+
+/* Compositor hints only during the existing animations. Avoid retaining layers on every tab. */
+.tab-enter{will-change:transform,opacity}.widget-card{contain:layout style}
