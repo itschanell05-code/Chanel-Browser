@@ -21,7 +21,8 @@ internal static class NativePhone {
  [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
- [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")] static extern IntPtr SendText(IntPtr h,uint msg,IntPtr w,string l,uint flags,uint timeout,out IntPtr result);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")] static extern IntPtr ReadText(IntPtr h,uint msg,IntPtr w,StringBuilder l,uint flags,uint timeout,out IntPtr result);
  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder s,int n);
  [DllImport("user32.dll",SetLastError=true)] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int cx,int cy,uint flags);
@@ -34,14 +35,37 @@ internal static class NativePhone {
  static IntPtr Sibling(Panel p,int id,string cls){IntPtr h;if(!p.Controls.TryGetValue(1055,out h))return IntPtr.Zero;var parent=GetParent(h);var matches=p.Children.Where(x=>GetParent(x)==parent&&GetDlgCtrlID(x)==id&&ClassName(x)==cls&&VisibleWithin(x,p.Root)).ToList();return matches.Count==1?matches[0]:IntPtr.Zero;}
  static bool ValidNumber(string number){return Regex.IsMatch(number??"",@"^\+?[0-9]{6,15}$");}
  static bool CanDial(Panel p,string status){return p.Full&&!p.Active&&(status=="online"||status=="registered"||status=="ready")&&Sibling(p,1078,"ComboBox")!=IntPtr.Zero&&Sibling(p,1022,"Button")!=IntPtr.Zero;}
- static void Dial(Panel p,string number){if(!CanDial(p,Status(p))||!ValidNumber(number))throw new InvalidOperationException();var combo=Sibling(p,1078,"ComboBox");var btn=Sibling(p,1022,"Button");var edit=Windows(p.Pid,combo).Where(h=>ClassName(h)=="Edit"&&IsWindowEnabled(h)).ToList();if(edit.Count!=1)throw new InvalidOperationException();object v;if(!AutomationElement.FromHandle(edit[0]).TryGetCurrentPattern(ValuePattern.Pattern,out v))throw new InvalidOperationException();var value=(ValuePattern)v;if(value.Current.IsReadOnly)throw new InvalidOperationException();value.SetValue(number);if(value.Current.Value!=number||!IsWindowEnabled(btn)||!VisibleWithin(btn,p.Root)||Pattern(p,1055,InvokePattern.Pattern)!=null)throw new InvalidOperationException();object call;if(!AutomationElement.FromHandle(btn).TryGetCurrentPattern(InvokePattern.Pattern,out call))throw new InvalidOperationException();((InvokePattern)call).Invoke();}
+ static bool SameOwner(IntPtr h,int pid){uint p;GetWindowThreadProcessId(h,out p);return h!=IntPtr.Zero&&p==(uint)pid;}
+ static bool EndButton(Panel p){IntPtr h;return p.Controls.TryGetValue(1055,out h)&&SameOwner(h,p.Pid)&&IsWindowEnabled(h)&&VisibleWithin(h,p.Root)&&ClassName(h)=="Button";}
+ // MFC receives BN_CLICKED via WM_COMMAND without activating the main window.
+ static bool NotifyButton(Panel p,IntPtr button,int id){
+  IntPtr parent=GetParent(button),result;
+  if(!SameOwner(parent,p.Pid)||!SameOwner(button,p.Pid)||GetDlgCtrlID(button)!=id||ClassName(button)!="Button"||!IsWindowEnabled(button)||!VisibleWithin(button,p.Root))return false;
+  return SendMessageTimeout(parent,0x0111,new IntPtr(id),button,2,1200,out result)!=IntPtr.Zero;
+ }
+ static void Dial(Panel p,string number){
+  if(!CanDial(p,Status(p))||!ValidNumber(number))throw new InvalidOperationException();
+  var combo=Sibling(p,1078,"ComboBox");var btn=Sibling(p,1022,"Button");
+  var edit=Windows(p.Pid,combo).Where(h=>ClassName(h)=="Edit"&&IsWindowEnabled(h)&&SameOwner(h,p.Pid)).ToList();
+  if(edit.Count!=1)throw new InvalidOperationException();
+  IntPtr result;var check=new StringBuilder(32);
+  if(SendText(edit[0],0x000C,IntPtr.Zero,number,2,800,out result)==IntPtr.Zero||ReadText(edit[0],0x000D,new IntPtr(check.Capacity),check,2,800,out result)==IntPtr.Zero||check.ToString()!=number||EndButton(p))throw new InvalidOperationException();
+  if(!NotifyButton(p,btn,1022))throw new InvalidOperationException();
+ }
 
  [StructLayout(LayoutKind.Sequential)] struct FlashInfo {public uint size;public IntPtr hwnd;public uint flags,count,timeout;}
  [DllImport("user32.dll")] static extern bool FlashWindowEx(ref FlashInfo f);
  static bool VisibleWithin(IntPtr h,IntPtr root){for(int i=0;i<32&&h!=IntPtr.Zero;i++,h=GetParent(h)){if(h==root)return true;if((GetWindowLong(h,-16)&0x10000000)==0)return false;}return false;}
  static bool ForegroundNative(Panel p){uint pid;GetWindowThreadProcessId(GetForegroundWindow(),out pid);return pid==(uint)p.Pid;}
- // Keep the live native window available to its controls, but remove its topmost position.
- static bool Background(Panel p){uint pid;GetWindowThreadProcessId(p.Root,out pid);if(pid!=(uint)p.Pid)return false;var f=new FlashInfo{size=(uint)Marshal.SizeOf(typeof(FlashInfo)),hwnd=p.Root,flags=0};FlashWindowEx(ref f);if(!IsWindowVisible(p.Root))return true;const uint flags=0x0001|0x0002|0x0010|0x0200;bool ok=SetWindowPos(p.Root,new IntPtr(-2),0,0,0,0,flags);return SetWindowPos(p.Root,new IntPtr(1),0,0,0,0,flags)&&ok;}
+ // Keep the verified main window in the tray; do not terminate the process.
+ static bool Background(Panel p){
+  if(!SameOwner(p.Root,p.Pid)||!MainPanel(p))return false;
+  var f=new FlashInfo{size=(uint)Marshal.SizeOf(typeof(FlashInfo)),hwnd=p.Root,flags=0};FlashWindowEx(ref f);
+  if(!IsWindowVisible(p.Root))return true;
+  ShowWindowAsync(p.Root,0);
+  for(int i=0;i<5;i++){System.Threading.Thread.Sleep(50);if(!IsWindowVisible(p.Root))return true;}
+  return false;
+ }
  static string ClassName(IntPtr h){var s=new StringBuilder(128);GetClassName(h,s,s.Capacity);return s.ToString();}
  static bool Exact(Process p,string target){
   try{if(p.SessionId!=Process.GetCurrentProcess().SessionId)return false;
@@ -64,7 +88,7 @@ internal static class NativePhone {
      var map=a.ToDictionary(GetDlgCtrlID,h=>h);
      if(map.Any(x=>ClassName(x.Value)!=(x.Key>=1143?"msctls_trackbar32":"Button")))continue;
      if(!endVisible&&(!full||!VisibleWithin(map[1018],root)||!VisibleWithin(map[1019],root)))continue;
-     var panel=new Panel{Root=root,Controls=map,Children=children,Pid=p.Id,External=external,Visible=IsWindowVisible(root),Full=full,Key=p.Id.ToString()+":"+started.ToString()+":"+root.ToInt64().ToString()+":"+g.Key.ToInt64().ToString()};panel.Active=Pattern(panel,1055,InvokePattern.Pattern)!=null;result.Add(panel);
+     var panel=new Panel{Root=root,Controls=map,Children=children,Pid=p.Id,External=external,Visible=IsWindowVisible(root),Full=full,Key=p.Id.ToString()+":"+started.ToString()+":"+root.ToInt64().ToString()+":"+g.Key.ToInt64().ToString()};panel.Active=EndButton(panel);result.Add(panel);
     }
    }
   }return result;
@@ -81,6 +105,15 @@ internal static class NativePhone {
   if(known.Count==1&&known[0].Full)return known;
   // A hidden window that was never identified must not be used for destructive actions.
   return new List<Panel>();
+ }
+ // Only the selected, hash-verified executable may be identified while hidden.
+ static List<Panel> SelectBackground(List<Panel> all,string remembered,bool selected){
+  if(selected){
+   var main=all.Where(p=>MainPanel(p)).ToList();
+   if(main.Count==1)return main;
+   if(main.Count>1){var known=main.Where(p=>p.Key==remembered).ToList();return known.Count==1?known:new List<Panel>();}
+  }
+  return Select(all,remembered);
  }
  static int SelfTest(){
   var real=new Panel{Pid=1,Root=new IntPtr(10),Key="real",Visible=true,Active=true,Full=true};
@@ -111,33 +144,11 @@ internal static class NativePhone {
   foreach(var h in p.Children.Where(h=>ClassName(h)=="msctls_statusbar32"))try{var a=AutomationElement.FromHandle(h);add(a.Current.Name);foreach(AutomationElement n in a.FindAll(TreeScope.Descendants,Condition.TrueCondition))add(n.Current.Name);}catch{}
   foreach(var x in new[]{"connected","calling","ringing","connecting","busy","registered","online","unregistered","offline","disconnected","ready"})if(states.Contains(x))return x;return "unknown";
  }
- static bool EndConfirmed(Panel p){if(p.Active||Pattern(p,1055,InvokePattern.Pattern)!=null)return false;string s=Status(p);return s=="online"||s=="registered"||s=="ready"||s=="offline"||s=="unregistered"||s=="disconnected"||s=="busy";}
+ static bool EndConfirmed(Panel p){if(p.Active||EndButton(p))return false;string s=Status(p);return s=="online"||s=="registered"||s=="ready"||s=="offline"||s=="unregistered"||s=="disconnected"||s=="busy";}
  static bool SameRoot(Panel a,Panel b){return a.Root==b.Root&&SameProcess(a,b);}
  static bool SameProcess(Panel a,Panel b){return a.Pid==b.Pid&&String.Join(":",a.Key.Split(':').Take(2))==String.Join(":",b.Key.Split(':').Take(2));}
-  // A hidden MFC button may report InvokePattern but ignore its invocation.
- // Restore the verified real window, re-enumerate its controls, then send one native click.
- static Panel WakeForHangup(Panel original,string target){
-  if(!original.Visible||IsIconic(original.Root)){
-   if(!ShowWindowAsync(original.Root,IsIconic(original.Root)?9:4))return null;
-  }
-  for(int i=0;i<6;i++){
-   System.Threading.Thread.Sleep(100);
-   var all=Panels(target,false).Where(q=>SameRoot(original,q)&&q.Visible&&!IsIconic(q.Root)).ToList();
-   var active=PreferFull(all.Where(q=>q.Active).ToList());
-   if(active.Count==1)return active[0];
-   if(active.Count>1)return null;
-   var idle=all.Where(q=>q.Full&&EndConfirmed(q)).ToList();
-   if(idle.Count==1)return idle[0];
-  }
-  return null;
- }
- static bool ClickEnd(Panel p){
-  IntPtr h,result;uint pid;
-  if(!p.Visible||IsIconic(p.Root)||!p.Controls.TryGetValue(1055,out h)||!IsWindowVisible(h)||!IsWindowEnabled(h)||ClassName(h)!="Button"||Pattern(p,1055,InvokePattern.Pattern)==null)return false;
-  GetWindowThreadProcessId(h,out pid);if(pid!=(uint)p.Pid)return false;
-  SetForegroundWindow(p.Root);
-  return SendMessageTimeout(h,0x00F5,IntPtr.Zero,IntPtr.Zero,2,1200,out result)!=IntPtr.Zero;
- }
+ // Never restore or activate a window for a call action.
+ static bool ClickEnd(Panel p){IntPtr h;return EndButton(p)&&p.Controls.TryGetValue(1055,out h)&&NotifyButton(p,h,1055);}
  static int? Level(Panel p,int id){try{var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)return null;var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)return null;return (int)Math.Round(v.Value);}catch{return null;}}
  static bool? Mute(Panel p,int id){try{var x=Pattern(p,id,TogglePattern.Pattern) as TogglePattern;if(x==null||x.Current.ToggleState==ToggleState.Indeterminate)return null;return x.Current.ToggleState==ToggleState.On;}catch{return null;}}
  static void Step(Panel p,int id,int delta){var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)throw new InvalidOperationException();var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)throw new InvalidOperationException();int desired=(int)Math.Round(Math.Max(0,Math.Min(100,v.Value+delta)));IntPtr result;uint pid;IntPtr hwnd=p.Controls[id];GetWindowThreadProcessId(hwnd,out pid);if(pid!=(uint)p.Pid||SendMessageTimeout(hwnd,1024+34,IntPtr.Zero,new IntPtr(desired),2,800,out result)==IntPtr.Zero)throw new InvalidOperationException();}
@@ -151,13 +162,13 @@ internal static class NativePhone {
    if(action=="probe"){int count=0;bool own=false;foreach(var proc in Process.GetProcessesByName("InfinitySip"))using(proc){try{if(proc.SessionId!=Process.GetCurrentProcess().SessionId)continue;count++;if(Exact(proc,target))own=true;}catch{count++;}}Print(new{available=false,reason="probe",processCount=count,ownRunning=own});return 0;}
    var all=Panels(args[3]=="selected"?target:null,false);
    string remembered=args[4];
-   var candidates=Select(all,remembered);
-   if(action=="identify"&&candidates.Count==0){var matches=all.Where(x=>MainPanel(x)).Where(x=>{using(var proc=Process.GetProcessById(x.Pid))return Exact(proc,target);}).ToList();if(matches.Count==1){var picked=matches[0];if(!ShowWindowAsync(picked.Root,4))throw new InvalidOperationException();System.Threading.Thread.Sleep(250);all=Panels(target,false);candidates=Select(all,picked.Key);if(candidates.Count!=1||candidates[0].Key!=picked.Key){Print(new{available=false,reason="identify-panel"});return 0;}}}
+   var candidates=SelectBackground(all,remembered,args[3]=="selected");
+   // Identification is read-only: never show the hidden window.
    if(candidates.Count!=1){Print(new{available=false,reason=candidates.Count>1?"ambiguous":all.Count>0?"identify-panel":"no-visible-panel"});return 0;}
    // A user action must target exactly the panel from the last state response.
    if(action!="state"&&action!="background"&&action!="identify"&&candidates[0].Key!=remembered){Print(new{available=false,reason="panel-changed"});return 0;}
    var p=candidates[0];using(var proc=Process.GetProcessById(p.Pid)){p.External=!Exact(proc,target);}
-   var status=Status(p);var end=Pattern(p,1055,InvokePattern.Pattern) as InvokePattern;
+   var status=Status(p);
    if(action!="state"&&action!="background"&&action!="identify"&&p.External&&approvedPid!=p.Pid){Print(new{available=false,reason="external-confirmation"});return 0;}
    bool backgroundOk=false,actionOk=true;
    switch(action){
@@ -168,20 +179,16 @@ internal static class NativePhone {
     case "background":if(!p.External||approvedPid==p.Pid)backgroundOk=Background(p);break;
     case "hangup":
      actionOk=false;
-     bool wasHidden=!p.Visible||IsIconic(p.Root);
-     var restored=WakeForHangup(p,args[3]=="selected"?target:null);
-     if(restored==null)break;
-     restored.External=p.External;p=restored;
      if(EndConfirmed(p)){actionOk=true;break;}
      if(!ClickEnd(p))break;
+     int idleCount=0;
      for(int i=0;i<12;i++){
       System.Threading.Thread.Sleep(125);
-      var next=Select(Panels(args[3]=="selected"?target:null,false),p.Key);
-      if(next.Count!=1||!SameProcess(p,next[0]))continue;
+      var next=SelectBackground(Panels(args[3]=="selected"?target:null,false),p.Key,args[3]=="selected");
+      if(next.Count!=1||!SameProcess(p,next[0])){idleCount=0;continue;}
       var updated=next[0];updated.External=p.External;p=updated;
-      if(EndConfirmed(p)){actionOk=true;break;}
+      if(EndConfirmed(p)){if(++idleCount>=2){actionOk=true;break;}}else idleCount=0;
      }
-     if(wasHidden&&actionOk&&!p.External)backgroundOk=Background(p);
      break;
     case "mic":Toggle(p,1018);break;
     case "speaker":Toggle(p,1019);break;
@@ -191,8 +198,8 @@ internal static class NativePhone {
     case "micDown":Step(p,1143,-5);break;
     default:throw new ArgumentException();
    }
-   if(action!="state"&&action!="background"&&action!="show"&&action!="identify"&&action!="hangup")backgroundOk=Background(p);
-   Print(new{available=true,panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),backgroundOk=backgroundOk,status=Status(p),canHangup=Pattern(p,1055,InvokePattern.Pattern)!=null,canDial=CanDial(p,Status(p))&&Pattern(p,1055,InvokePattern.Pattern)==null,speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=actionOk});return 0;
+   // Visibility is managed separately by the browser.
+   Print(new{available=true,panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),windowVisible=IsWindowVisible(p.Root),backgroundOk=backgroundOk,status=Status(p),canHangup=EndButton(p),canDial=CanDial(p,Status(p))&&!EndButton(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=actionOk});return 0;
   }catch{Print(new{available=false,reason="native-unavailable"});return 1;}
  }
 }
