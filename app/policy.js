@@ -84,7 +84,8 @@ function regionalGoogleAccount(raw){return secureURL(raw)?.hostname==='accounts.
 function youtubeAccountFlow(raw){const u=secureURL(raw);return !!u&&u.hostname==='accounts.youtube.com'&&/^\/accounts\/[A-Za-z0-9_/-]+\/?$/i.test(u.pathname);}
 function googleAuthEnabled(){return allowed('https://accounts.google.com/');}
 function googleAuthTop(raw){const u=secureURL(raw);return !!u&&((['accounts.google.com','account.google.com','myaccount.google.com','consent.google.com'].includes(u.hostname)&&allowed(raw))||googleAuthAux(raw)||regionalGoogleAccount(raw)||youtubeAccountFlow(raw));}
-function allowedAuthPopup(raw,top,opener){return googleAuthEnabled()&&allowed(opener)&&googleAuthTop(top)&&(googleAuthAux(raw)||regionalGoogleAccount(raw)||youtubeAccountFlow(raw));}
+function allowedAuthTransition(raw,top){return googleAuthEnabled()&&googleAuthTop(top)&&(googleAuthAux(raw)||regionalGoogleAccount(raw)||youtubeAccountFlow(raw));}
+function allowedAuthPopup(raw,top,opener){return allowed(opener)&&allowedAuthTransition(raw,top);}
 // Only the identified Google frame gets Storage Access; no global cookie bypass.
 function allowedStorageAccess(permission,requester,top,isMainFrame,embedding){
  if(!['storage-access','top-level-storage-access'].includes(permission)||!allowed(top))return false;
@@ -121,11 +122,16 @@ function allowedFrame(raw,topURL){
     if(/^\/(?:file\/d\/[A-Za-z0-9_-]+\/(?:preview|view)|viewer(?:ng)?(?:\/(?:view(?:er)?|preview|embed))?|embeddedfolderview)\/?$/.test(viewerPath))return true;
     if(h==='drive.google.com'&&/^\/(?:uc|thumbnail)\/?$/.test(viewerPath))return true;
   }
-  if(['ogs.google.com','mail-attachment.google.com','chat.googleusercontent.com','drive.usercontent.google.com','ssl.gstatic.com','www.gstatic.com','contacts.google.com','oauthaccountmanager.googleapis.com'].includes(h))return true;
+  if(['ogs.google.com','mail-attachment.google.com','chat.googleusercontent.com','drive.usercontent.google.com','ssl.gstatic.com','www.gstatic.com','contacts.google.com','oauthaccountmanager.googleapis.com','gsi.google.com','apis.google.com'].includes(h))return true;
   if(/^(?:lh[0-9]|ci[0-9]|mail-attachment|[a-z0-9-]+-googleusercontent)\.googleusercontent\.com$/.test(h))return true;
   if(/^(?:[a-z0-9-]+\.)?clients[0-9]?\.google\.com$/.test(h))return true;
-  if(h==='www.google.com'&&/^\/(?:accounts|recaptcha|signin|a)\//.test(u.pathname))return true;
+  if(h==='www.google.com'&&/^\/(?:accounts|recaptcha|signin|a|gsi|oauth|_)\//.test(u.pathname))return true;
+  // Only Google identity contexts may load these documented auxiliary identity frames.
+  if(googleAuthTop(topURL)&&googleAuthEnabled()&&(
+   h==='oauth2.googleapis.com'||h==='identitytoolkit.googleapis.com'||h==='securetoken.googleapis.com'||
+   h==='www.recaptcha.net'&&u.pathname.startsWith('/recaptcha/')||
+   h==='accounts.youtube.com'&&youtubeAccountFlow(raw)))return true;
   if(h==='drive.google.com'&&/^\/(?:file\/d\/[^/]+\/preview|uc)\/?$/.test(u.pathname))return true;
   return false;
 }
-module.exports={sites,allowed,allowedFrame,googleContext,googleChatContext,allowedAuthPopup,allowedStorageAccess,allowedClipboardWrite,workspaceURL,workspacePopup,popupFrameContext,pdfResource,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
+module.exports={sites,allowed,allowedFrame,googleContext,googleChatContext,allowedAuthPopup,allowedAuthTransition,allowedStorageAccess,allowedClipboardWrite,workspaceURL,workspacePopup,popupFrameContext,pdfResource,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
