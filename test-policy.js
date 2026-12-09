@@ -101,6 +101,21 @@ assert(!p.allowedStorageAccess('storage-access','https://www.youtube.com',accoun
 assert(!p.allowedStorageAccess('storage-access','https://accounts.youtube.com',portal,false));
 assert(!p.allowedStorageAccess('storage-access','https://accounts.youtube.com',account,true));
 assert(!p.allowedStorageAccess('storage-access','https://accounts.youtube.com',account,false,'https://evil.com'));
+// Workspace permissions do not relax OAuth, third-party frames or clipboard reads.
+const wsOrigin='https://mail.google.com', wsPage=wsOrigin+'/mail/u/0/';
+for(const permission of ['notifications','persistent-storage','clipboard-sanitized-write']){
+ assert(p.workspacePermission(permission,wsOrigin,wsPage,{isMainFrame:true}));
+ assert(!p.workspacePermission(permission,wsOrigin,wsPage,{isMainFrame:false}));
+ assert(!p.workspacePermission(permission,'https://evil.com',wsPage,{isMainFrame:true}));
+ assert(!p.workspacePermission(permission,wsOrigin,portal,{isMainFrame:true}));
+ assert(!p.workspacePermission(permission,wsOrigin,wsPage,{isMainFrame:true,embeddingOrigin:'https://evil.com'}));
+}
+assert(!p.workspacePermission('clipboard-read',wsOrigin,wsPage,{isMainFrame:true}));
+assert(!p.workspacePermission('media',wsOrigin,wsPage,{isMainFrame:true}));
+p.apply({...previousPolicy,media:true});
+assert(p.workspacePermission('media',wsOrigin,wsPage,{isMainFrame:true,mediaTypes:['audio','video']}));
+assert(!p.workspacePermission('media',wsOrigin,wsPage,{isMainFrame:true,mediaTypes:['unknown']}));
+assert(!p.workspacePermission('media',portal,portal,{isMainFrame:true}));p.apply(previousPolicy);
 // Clipboard writes are scoped to same-origin authorized work pages.
 for(const host of ['cc.exprescredito.com','cc.cashimax.com','cc.rapikredito.com']){
  const origin='https://'+host, page=origin+'/workbench/detail';
