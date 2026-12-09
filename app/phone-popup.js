@@ -15,7 +15,10 @@ function reconcileEvent(s,n,call,now=Date.now()){
  const number=call?.phone||s.manualNumber||'',since=s.manualAt||s.acceptedAt||0;
  if(!/^\+?[0-9]{6,15}$/.test(number)||!since||!n?.available||n.external||!n.eventIdle||n.eventKind!=='end'||n.eventAt<since-1000||n.eventAt>now+1000)return false;
  if(s.processKey&&s.processKey!==processKey(n))return false;
- return crypto.createHash('sha256').update(number.replace(/^\+/,'')).digest('hex')===n.eventCaller;
+ const exact=crypto.createHash('sha256').update(number.replace(/^\+/,'')).digest('hex')===n.eventCaller;
+ // Portal click-to-call may use a different remote SIP identity. Only a tracked call
+ // on the same verified single-mode process, after its own end event, can use this fallback.
+ return exact||(!s.manualNumber&&!!call&&s.seenActive&&!!s.processKey&&s.processKey===processKey(n)&&n.eventAt>=since);
 }
 function projectFinished(s,n,call){
  if(!s.finishedProcess||!n?.available||n.external)return n;
