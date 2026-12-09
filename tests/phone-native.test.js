@@ -6,10 +6,12 @@ assert.equal(normalize({available:true,status:'connected',canHangup:true,speaker
 assert.equal(normalize({available:true,status:'connected',canHangup:true,speakerLevel:55,micMuted:false}).speakerLevel,55);
 assert.equal(normalize({available:true,status:'private text',speakerLevel:101,micMuted:'yes'}).status,'unknown');
 assert.equal(normalize({available:true,speakerLevel:-1}).speakerLevel,null);
-assert(!ACTIONS.has('dial'));assert(!ACTIONS.has('exec'));assert(!ACTIONS.has('hide'));
+assert(ACTIONS.has('dial'));assert(ACTIONS.has('identify'));assert(!ACTIONS.has('exec'));assert(!ACTIONS.has('hide'));
 assert(!JSON.stringify(normalize({available:true,phone:'PRIVATE',password:'PRIVATE',status:'PRIVATE'})).includes('PRIVATE'));
 (async()=>{const disabled=createNative({getExe:()=>{throw Error('must not execute')},helper:'none',platform:'linux'});assert(!(await disabled('hangup')).available);console.log('Native phone: allowlist, safe output and platform isolation OK');})().catch(e=>{console.error(e);process.exitCode=1});
 
 assert(ACTIONS.has('background'));assert.equal(normalize({available:true,foregroundNative:true,backgroundOk:true}).backgroundOk,true);assert.equal(normalize({available:true,foregroundNative:true}).foregroundNative,true);
 
 assert.equal(normalize({available:true,panelKey:'123:456:789:10'}).panelKey,'123:456:789:10');assert.equal(normalize({available:true,panelKey:'invalid'}).panelKey,'');assert.equal(normalize({available:false,reason:'identify-panel'}).reason,'identify-panel');assert.equal(normalize({available:false,reason:'panel-changed'}).reason,'panel-changed');
+
+assert.equal(normalize({available:true,canDial:true}).canDial,true);assert.equal(normalize({available:true,canDial:'true'}).canDial,false);

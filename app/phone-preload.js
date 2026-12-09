@@ -1,1 +1,1 @@
-'use strict';const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('phone',{action:a=>ipcRenderer.send('chanel:phone',a),onState:fn=>ipcRenderer.on('chanel:phone-state',(_e,s)=>fn(s))});
+'use strict';const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('phone',{action:(a,n)=>ipcRenderer.send('chanel:phone',a,a==='dial'&&typeof n==='string'?n.slice(0,16):undefined),onState:fn=>ipcRenderer.on('chanel:phone-state',(_e,s)=>fn(s))});
