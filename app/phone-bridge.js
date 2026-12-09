@@ -71,17 +71,32 @@ function withoutAccounts(buf){
  return Buffer.concat([buf.subarray(0,bom),Buffer.from(lines.join(raw.includes('\r\n')?'\r\n':'\n'),encoding)]);
 }
 
-function hasAccount(file){try{const b=fs.readFileSync(file);if(b.length>2*1024*1024)return false;const t=b[0]===255&&b[1]===254?b.subarray(2).toString('utf16le'):b.toString('utf8');const settings=t.match(/\[Settings\]([\s\S]*?)(?=\n\[|$)/i)?.[1]||'';const id=settings.match(/^accountId=(\d+)\s*$/mi)?.[1];return !!id&&Number(id)>0&&new RegExp('^\\[Account'+id+'\\]\\s*$','mi').test(t);}catch{return false;}}
+function hasAccountBytes(b){try{if(!Buffer.isBuffer(b))return false;if(b.length>2*1024*1024)return false;const t=b[0]===255&&b[1]===254?b.subarray(2).toString('utf16le'):b.toString('utf8');const settings=t.match(/\[Settings\]([\s\S]*?)(?=\n\[|$)/i)?.[1]||'';const id=settings.match(/^accountId=(\d+)\s*$/mi)?.[1];return !!id&&Number(id)>0&&new RegExp('^\\[Account'+id+'\\]\\s*$','mi').test(t);}catch{return false;}}
+function hasAccount(file){try{return hasAccountBytes(fs.readFileSync(file));}catch{return false;}}
 function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.platform}){
- const {stageEngine,verifyRuntime,roseManifest,verifyClean}=require('./phone-bundle');
+ const {stageEngine,verifyRuntime,verifyRuntimeAsync,roseManifest,verifyClean}=require('./phone-bundle');
  const dest=path.join(path.dirname(file),'InfinitySip-native'),roseDest=path.join(path.dirname(file),'ChanelSip-native');
  let backgroundWanted=true,backgroundRetryAt=0,configurationSeen=false;
  function selection(){try{return JSON.parse(fs.readFileSync(file,'utf8'))||{};}catch{return {};}}
- function saveSelection(v){fs.mkdirSync(path.dirname(file),{recursive:true});const temp=file+'.'+process.pid+'.tmp';try{fs.writeFileSync(temp,JSON.stringify(v),{flag:'wx'});fs.renameSync(temp,file);}finally{fs.rmSync(temp,{force:true});}}
+ function saveSelection(v){invalidateDisplay();fs.mkdirSync(path.dirname(file),{recursive:true});const temp=file+'.'+process.pid+'.tmp';try{fs.writeFileSync(temp,JSON.stringify(v),{flag:'wx'});fs.renameSync(temp,file);}finally{fs.rmSync(temp,{force:true});}}
  function saveExe(x,mode='linked'){saveSelection({exe:x,mode});return x;}
  function exe(){try{const x=selection().exe;return typeof x==='string'&&path.isAbsolute(x)&&path.basename(x).toLowerCase()==='infinitysip.exe'&&verifyRuntime(path.dirname(x))?x:'';}catch{return '';}}
+ let passiveTask=null;async function passiveExe(){if(passiveTask)return passiveTask;const task=(async()=>{const s=selection(),x=s.exe;if(s.mode==='unlinked')return '';if(typeof x==='string'&&path.isAbsolute(x)&&path.basename(x).toLowerCase()==='infinitysip.exe'&&await verifyRuntimeAsync(path.dirname(x))){const current=selection();return current.exe===x&&current.mode===s.mode?x:'';}if(selection().exe!==x||selection().mode!==s.mode)return '';return ensurePortable();})();passiveTask=task;try{return await task;}finally{if(passiveTask===task)passiveTask=null;}}
  function historySnapshot(){const x=exe();if(!x||selection().mode!=='bundled')return null;try{const ini=path.join(path.dirname(x),'InfinitySip.ini');if(fs.statSync(ini).size>2*1024*1024)return null;return historyRows(fs.readFileSync(ini));}catch{return null;}}
  function state(){const x=ensurePortable();let data={updates:'unknown',logs:[]};if(x){try{const ini=path.join(path.dirname(x),'InfinitySip.ini');if(fs.statSync(ini).size<=2*1024*1024)data=parseIni(fs.readFileSync(ini));}catch{}}const mode=selection().mode||'linked';return {configured:!!x,accountConfigured:!!x&&hasAccount(path.join(path.dirname(x),'InfinitySip.ini')),selection:mode,bundled:!!bundledDir&&fs.existsSync(path.join(bundledDir,'InfinitySip.exe')),admin:!!isAdmin(),windows:platform==='win32',...data};}
+ // Presentation snapshots are read-only. Never used to authorize native actions.
+ let displayCache=null,displayAt=0,displayTask=null,displayGeneration=0;
+ function invalidateDisplay(){displayGeneration++;displayCache=null;displayAt=0;}
+ async function presentationState(force=false){
+  if(!force&&displayCache&&Date.now()-displayAt<4000)return {...displayCache,admin:!!isAdmin()};
+  if(displayTask)return displayTask;
+  const generation=displayGeneration;
+  const task=(async()=>{const x=await passiveExe();let data={updates:'unknown',logs:[]},accountConfigured=false;
+   if(x){const ini=path.join(path.dirname(x),'InfinitySip.ini');try{if((await fs.promises.stat(ini)).size<=2*1024*1024){const bytes=await fs.promises.readFile(ini);if(bytes.length<=2*1024*1024){data=parseIni(bytes);accountConfigured=hasAccountBytes(bytes);}}}catch{}}
+   const result={configured:!!x,accountConfigured,selection:selection().mode||'linked',bundled:!!bundledDir&&fs.existsSync(path.join(bundledDir,'InfinitySip.exe')),admin:!!isAdmin(),windows:platform==='win32',...data};
+   if(generation===displayGeneration){displayCache=result;displayAt=Date.now();}return result;
+  })();displayTask=task;try{return await task;}finally{if(displayTask===task)displayTask=null;}
+ }
  function ensurePortable(){const old=exe();if(old||platform!=='win32'||selection().mode==='unlinked')return old;try{if(fs.existsSync(file)&&selection().mode!=='bundled'&&selection().exe&&fs.existsSync(selection().exe))return '';if(fs.existsSync(roseDest)){return verifyRuntime(roseDest)?saveExe(path.join(roseDest,'InfinitySip.exe'),'bundled'):'';}if(fs.existsSync(dest)){return verifyRuntime(dest)?saveExe(path.join(dest,'InfinitySip.exe')):'';}if(bundledDir&&fs.existsSync(path.join(bundledDir,'InfinitySip.exe')))return saveExe(stageEngine(bundledDir,roseDest),'bundled');}catch{}return '';}
  async function configure(){if(platform!=='win32'||!isAdmin())return false;const r=await dialog.showOpenDialog(host,{title:'Seleccionar InfinitySip autorizado',properties:['openFile'],filters:[{name:'InfinitySip',extensions:['exe']}]});const x=r.filePaths?.[0];if(r.canceled||!isAdmin()||!x||!path.isAbsolute(x)||path.basename(x).toLowerCase()!=='infinitysip.exe'||!verifyRuntime(path.dirname(x)))return false;const ok=await dialog.showMessageBox(host,{type:'warning',message:'¿Vincular esta instalación local autorizada?',detail:'No se copiarán credenciales ni archivos del programa al navegador.',buttons:['Cancelar','Vincular'],defaultId:0,cancelId:0});if(ok.response!==1||!isAdmin()||!verifyRuntime(path.dirname(x)))return false;saveExe(x);return true;}
  function installEventHooks(x){
@@ -109,11 +124,16 @@ function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.p
  if(ok.response!==1||ensurePortable()||fs.existsSync(file))return false;
  saveExe(stageEngine(source,dest));return true;}
  const helper=process.resourcesPath&&fs.existsSync(path.join(process.resourcesPath,'app.asar.unpacked','app','native','ChanelPhoneNative.exe'))?path.join(process.resourcesPath,'app.asar.unpacked','app','native','ChanelPhoneNative.exe'):path.join(__dirname,'native','ChanelPhoneNative.exe');
- const controlRaw=require('./phone-native').createNative({getExe:()=>exe()||path.join(dest,'InfinitySip.exe'),targetOnly:()=>selection().mode==='bundled',helper,platform});
+ const controlRaw=require('./phone-native').createNative({getExe:async action=>action==='state'?(await passiveExe()||path.join(dest,'InfinitySip.exe')):(exe()||path.join(dest,'InfinitySip.exe')),targetOnly:()=>selection().mode==='bundled',helper,platform});
+ let stateTask=null;
  async function control(action='state',approval=0,number=''){
+  if(action==='state'){if(stateTask)return stateTask;const task=controlImpl(action,approval,number);stateTask=task;try{return await task;}finally{if(stateTask===task)stateTask=null;}}
+  if(stateTask)await stateTask.catch(()=>{});invalidateDisplay();return controlImpl(action,approval,number);
+ }
+ async function controlImpl(action='state',approval=0,number=''){
   if(selection().mode==='unlinked')return {available:false,reason:'unlinked'};
   if(startingEngine&&action==='state')return {available:false,reason:'unavailable'};
-  ensurePortable();const n=await controlRaw(action,approval,number);
+  if(action!=='state')ensurePortable();const n=await controlRaw(action,approval,number);
   if(n.available&&!n.external&&selection().mode==='bundled'&&['state','hangup','dial','identify'].includes(action)){
    // Never resume tray mode just because ShowWindowAsync has not completed yet.
    // Resume only after the configuration window has actually appeared and the user closes it.
@@ -121,7 +141,7 @@ function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.p
     if(n.windowVisible||n.configurationOpen)configurationSeen=true;
     else if(configurationSeen){backgroundWanted=true;configurationSeen=false;}
    }
-   const accountReady=hasAccount(path.join(path.dirname(exe()||path.join(dest,'InfinitySip.exe')),'InfinitySip.ini'));
+   const accountReady=backgroundWanted&&n.windowVisible&&!n.configurationOpen&&hasAccount(path.join(path.dirname((action==='state'?await passiveExe():exe())||path.join(dest,'InfinitySip.exe')),'InfinitySip.ini'));
    if(backgroundWanted&&accountReady&&n.windowVisible&&!n.configurationOpen&&Date.now()>=backgroundRetryAt){
     backgroundRetryAt=Date.now()+1500;
     const hidden=await controlRaw('background',approval);
@@ -150,6 +170,6 @@ function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.p
   }finally{resettingAccount=false;}
  }
  async function confirmExternal(){const r=await dialog.showMessageBox(host,{type:'question',message:'¿Controlar el InfinitySip original que está abierto?',detail:'Hay otra copia verificada del teléfono en esta sesión de Windows. Confirma que corresponde a tu llamada. No se cambiarán cuentas ni servidores.',buttons:['Cancelar','Usar teléfono abierto'],defaultId:0,cancelId:0});return r.response===1;}
- return {state,configure,native,startBackground,activate,importClean,control,confirmExternal,unlink,useBundled,resetAccount,historySnapshot};
+ return {state,presentationState,configure,native,startBackground,activate,importClean,control,confirmExternal,unlink,useBundled,resetAccount,historySnapshot};
 }
 module.exports={parseIni,createBridge,hasAccount,withoutAccounts,historyRows,historyFinished,configureHookIni,sipHooks};
