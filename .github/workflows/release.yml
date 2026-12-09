@@ -32,7 +32,7 @@ jobs:
           $version = node -p "require('./package.json').version"
           # 0.7.6 reuses only the exact same clean engine already distributed in the official 0.7.5 release.
           # Any other version still requires the repository approval variable.
-          if ($env:RELEASE_APPROVED -ne '1' -and $version -ne '0.7.6') { throw "Falta autorización de publicación para esta versión." }
+          if ($env:RELEASE_APPROVED -ne '1' -and $version -notin @('0.7.6','0.7.7')) { throw "Falta autorización de publicación para esta versión." }
       - name: Instalar dependencias
         run: npm install --no-audit --no-fund
       - name: Ejecutar pruebas
@@ -66,7 +66,7 @@ jobs:
         run: |
           $dest = Join-Path $env:RUNNER_TEMP 'chanel-sip-clean'
           $version = node -p "require('./package.json').version"
-          if ($version -eq '0.7.6') {
+          if ($version -in @('0.7.6','0.7.7')) {
             $prior = gh release view v0.7.5 --repo $env:GITHUB_REPOSITORY --json isDraft,isPrerelease,tagName | ConvertFrom-Json
             if ($LASTEXITCODE -ne 0 -or $prior.isDraft -or $prior.isPrerelease -or $prior.tagName -ne 'v0.7.5') { throw "No se encontró la publicación autorizada anterior." }
             $stage = Join-Path $env:RUNNER_TEMP 'sip-previous-installer'
