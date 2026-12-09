@@ -4,7 +4,8 @@ const {atomicWriter}=require('./session-store');
 const MODEL='gemini-3.5-flash-lite',ENDPOINT='https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent';
 const empty=()=>({version:1,notes:[],key:''});
 const validKey=k=>typeof k==='string'&&/^[A-Za-z0-9_-]{20,250}$/.test(k);
-function cleanNote(raw){if(typeof raw?.title!=='string'||typeof raw?.text!=='string'||raw.title.length>80||raw.text.length>12000)return null;return {title:raw.title.trim()||'Sin título',text:raw.text};}
+const colors=new Set(['yellow','pink','blue','green','purple','gray']);
+function cleanNote(raw){if(typeof raw?.title!=='string'||typeof raw?.text!=='string'||raw.title.length>80||raw.text.length>12000)return null;return {title:raw.title.trim()||'Sin título',text:raw.text,color:colors.has(raw.color)?raw.color:'yellow'};}
 function createTools({file,safeStorage,fetcher,now=Date.now}){
  let data=null,loading=null,queue=Promise.resolve(),request=null;const writer=atomicWriter(file);
  const encryption=()=>safeStorage.isEncryptionAvailable()&&(process.platform!=='linux'||safeStorage.getSelectedStorageBackend?.()!=='basic_text');
