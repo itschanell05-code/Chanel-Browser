@@ -9,3 +9,5 @@ assert.equal(normalize({available:true,speakerLevel:-1}).speakerLevel,null);
 assert(!ACTIONS.has('dial'));assert(!ACTIONS.has('exec'));assert(!ACTIONS.has('hide'));
 assert(!JSON.stringify(normalize({available:true,phone:'PRIVATE',password:'PRIVATE',status:'PRIVATE'})).includes('PRIVATE'));
 (async()=>{const disabled=createNative({getExe:()=>{throw Error('must not execute')},helper:'none',platform:'linux'});assert(!(await disabled('hangup')).available);console.log('Native phone: allowlist, safe output and platform isolation OK');})().catch(e=>{console.error(e);process.exitCode=1});
+
+assert(ACTIONS.has('background'));assert.equal(normalize({available:true,foregroundNative:true,backgroundOk:true}).backgroundOk,true);assert.equal(normalize({available:true,foregroundNative:true}).foregroundNative,true);
