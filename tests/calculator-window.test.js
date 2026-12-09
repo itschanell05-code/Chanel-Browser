@@ -1,11 +1,11 @@
 'use strict';
-const assert=require('node:assert/strict'),{EventEmitter}=require('node:events'),{createCalculatorWindow}=require('../app/calculator-window');
-const ipcMain=new EventEmitter(),created=[];
-class Window extends EventEmitter{
- constructor(options){super();this.options=options;this.dead=false;this.webContents=new EventEmitter();this.webContents.mainFrame={};this.webContents.send=(n,v)=>{this.sent=[n,v];};this.webContents.setWindowOpenHandler=fn=>{this.guard=fn;};created.push(this);}
- isDestroyed(){return this.dead;}show(){this.shown=true;}focus(){}setAlwaysOnTop(v){this.pinned=v;}loadFile(file){this.file=file;return Promise.resolve();}close(){this.dead=true;this.emit('closed');}
+const assert=require('node:assert/strict'),{EventEmitter}=require('node:events'),{createCalculatorView}=require('../app/calculator-window');
+const ipcMain=new EventEmitter(),created=[],children=new Set();
+class View{
+ constructor(options){this.options=options;this.webContents=new EventEmitter();const w=this.webContents;w.mainFrame={};w.isDestroyed=()=>!!w.dead;w.close=()=>{w.dead=true;};w.send=(n,v)=>{this.sent=[n,v];};w.setWindowOpenHandler=fn=>{this.guard=fn;};w.loadFile=file=>{this.file=file;return Promise.resolve();};w.focus=()=>{};created.push(this);}
+ setBounds(v){this.bounds=v;}setVisible(v){this.visible=v;}setBackgroundColor(){}
 }
-const owner={isDestroyed:()=>false,getBounds:()=>({x:10,y:20,width:850,height:600})};
-const c=createCalculatorWindow({BrowserWindow:Window,ipcMain,owner,prefs:{sandbox:true,nodeIntegration:false,contextIsolation:true},theme:'dark'});
-assert.equal(created.length,0);c.toggle();const w=created[0];assert.equal(w.options.modal,false);assert.equal(w.options.width,256);assert(w.options.webPreferences.sandbox);assert(w.file.endsWith('calculator.html'));assert.equal(w.guard().action,'deny');w.emit('ready-to-show');assert(w.shown);
-const e={sender:w.webContents,senderFrame:w.webContents.mainFrame};ipcMain.emit('ne:calculator-pin',{sender:{},senderFrame:{}},true);assert.equal(w.pinned,undefined);ipcMain.emit('ne:calculator-pin',e,true);assert.equal(w.pinned,true);assert.deepEqual(w.sent,['ne:calculator-pinned',true]);ipcMain.emit('ne:calculator-pin',e,false);assert.equal(w.pinned,false);c.toggle();assert.equal(created.length,1);w.close();assert.equal(ipcMain.listenerCount('ne:calculator-pin'),0);c.toggle();assert.equal(created.length,2);c.dispose();assert(created[1].dead);assert.equal(ipcMain.listenerCount('ne:calculator-pin'),0);console.log('Calculator: nonmodal window, authorized pin, reuse and cleanup OK');
+const owner={isDestroyed:()=>false,contentView:{addChildView:v=>children.add(v),removeChildView:v=>children.delete(v)}};
+const c=createCalculatorView({WebContentsView:View,ipcMain,owner,prefs:{sandbox:true,nodeIntegration:false,contextIsolation:true},theme:'dark'});
+assert.equal(created.length,0);c.toggle();c.layout(850,600,100);const v=created[0],w=v.webContents;assert.equal(v.bounds.width,260);assert.equal(v.bounds.x,581);assert.equal(v.visible,true);assert(v.options.webPreferences.sandbox);assert(v.file.endsWith('calculator.html'));assert.equal(v.guard().action,'deny');assert(children.has(v));
+const e={sender:w,senderFrame:w.mainFrame};ipcMain.emit('ne:calculator-pin',{sender:{},senderFrame:{}},true);assert.equal(v.sent,undefined);ipcMain.emit('ne:calculator-pin',e,true);assert.deepEqual(v.sent,['ne:calculator-pinned',true]);c.dismiss();w.emit('blur');assert(v.visible);c.layout(900,620,142,true);assert(!v.visible);c.layout(900,620,142,false);assert(v.visible);assert.equal(v.bounds.y,151);ipcMain.emit('ne:calculator-pin',e,false);w.emit('blur');assert(w.dead);assert(!children.has(v));assert.equal(ipcMain.listenerCount('ne:calculator-pin'),0);c.toggle();assert.equal(created.length,2);ipcMain.emit('ne:calculator-close',{sender:created[1].webContents,senderFrame:created[1].webContents.mainFrame});assert(created[1].webContents.dead);c.toggle();c.dispose();assert(created[2].webContents.dead);assert.equal(ipcMain.listenerCount('ne:calculator-close'),0);console.log('Calculator: embedded bounds, authorized pin, tab retention and disposal OK');
