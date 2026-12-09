@@ -66,7 +66,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Falló compilación conjunta" }
           if (!(Test-Path dist-private-phone/latest.yml)) { throw "Falta metadata de actualización" }
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item dist-private-phone/*.exe,dist-private-phone/*.blockmap,dist-private-phone/latest.yml dist/
+          Copy-Item dist-private-phone/*.exe,dist-private-phone/latest.yml dist/
+          Get-ChildItem dist-private-phone/*.blockmap | Copy-Item -Destination dist/
       - name: Crear borrador con instalador conjunto
         if: steps.release_check.outputs.already_published != 'true'
         shell: pwsh
@@ -74,7 +75,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = 'v' + (node -p "require('./package.json').version")
-          $assets = @(Get-ChildItem dist/*.exe,dist/*.blockmap,dist/latest.yml | ForEach-Object { $_.FullName })
+          $assets = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\\.(exe|blockmap)$' -or $_.Name -eq 'latest.yml' } | ForEach-Object { $_.FullName })
           gh release create $tag @assets --draft --target $env:GITHUB_SHA --title "Chanel Browser $tag" --notes "Instalador conjunto de Chanel Browser y Chanel SIP." --repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { throw "No se creó el borrador" }
       - name: Guardar copia de compilación

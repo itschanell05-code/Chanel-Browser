@@ -87,7 +87,7 @@ internal static class NativePhone {
    bool backgroundOk=false;
    switch(action){
     case "state":break;
-    case "show":ShowWindowAsync(p.Root,9);break;
+    case "show":if(!ShowWindowAsync(p.Root,9))throw new InvalidOperationException();break;
     case "background":if(!p.External||approvedPid==p.Pid)backgroundOk=Background(p);break;
     case "hangup":if(end==null)throw new InvalidOperationException();end.Invoke();break;
     case "mic":Toggle(p,1018);break;
