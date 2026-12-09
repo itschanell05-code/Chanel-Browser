@@ -21,6 +21,14 @@ function allowedClipboardWrite(permission,requester,top,details={}){
  if(details.embeddingOrigin){const e=secureURL(details.embeddingOrigin);if(!e||e.origin!==t.origin)return false;}
  return true;
 }
+// Browser permissions, not OAuth identity overrides. Only the exact Workspace top-level origin.
+function workspacePermission(permission,requester,top,details={}){
+ if(!['notifications','media','persistent-storage','clipboard-sanitized-write'].includes(permission)||details.isMainFrame!==true||!allowed(top))return false;
+ const u=secureURL(requester),t=secureURL(top);if(!u||!t||u.origin!==t.origin||!['mail.google.com','chat.google.com','meet.google.com'].includes(t.hostname))return false;
+ for(const raw of [details.requestingUrl,details.securityOrigin,details.embeddingOrigin])if(raw&&secureURL(raw)?.origin!==t.origin)return false;
+ if(permission==='media')return config.media===true&&(!details.mediaTypes||Array.isArray(details.mediaTypes)&&details.mediaTypes.every(x=>x==='audio'||x==='video'));
+ return true;
+}
 function googleContext(raw){const u=secureURL(raw);return !!u&&googleRoots.has(u.hostname)&&allowed(raw);}
 function googleChatContext(raw){const u=secureURL(raw);return !!u&&['chat.google.com','mail.google.com'].includes(u.hostname)&&allowed(raw);}
 // Workspace network catalog: Google's documented Gmail/Drive/Meet dependencies
@@ -137,4 +145,4 @@ function allowedFrame(raw,topURL){
   if(h==='drive.google.com'&&/^\/(?:file\/d\/[^/]+\/preview|uc)\/?$/.test(u.pathname))return true;
   return false;
 }
-module.exports={sites,allowed,allowedFrame,googleContext,googleChatContext,allowedAuthPopup,allowedAuthTransition,allowedStorageAccess,allowedClipboardWrite,workspaceURL,workspacePopup,popupFrameContext,pdfResource,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
+module.exports={sites,allowed,allowedFrame,googleContext,googleChatContext,allowedAuthPopup,allowedAuthTransition,allowedStorageAccess,allowedClipboardWrite,workspacePermission,workspaceURL,workspacePopup,popupFrameContext,pdfResource,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
