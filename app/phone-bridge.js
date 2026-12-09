@@ -5,6 +5,33 @@ function parseIni(buf){const text=buf[0]===255&&buf[1]===254?buf.subarray(2).toS
  if(section==='settings'&&k.toLowerCase()==='updatesinterval')updates=v.trim().toLowerCase()==='never'?'disabled':'configured';
  if(section!=='calls'||!/^\d+$/.test(k))continue;const a=v.split(';');if(a.length!==6||!/^[012]$/.test(a[2])||!/^\d{10}$/.test(a[3])||!/^\d{1,8}$/.test(a[4]))continue;const n=a[0].replace(/\D/g,'');if(n.length>=4)logs.push({number:'•••• '+n.slice(-4),timestamp:Number(a[3])*1000,duration:Number(a[4])});}
  return {updates,logs:logs.sort((a,b)=>b.timestamp-a.timestamp).slice(0,12)};}
+// Local-only call history evidence. Never expose raw numbers or INI data over IPC.
+function historyRows(buf){
+ if(!Buffer.isBuffer(buf)||buf.length>2*1024*1024)return [];
+ const text=buf[0]===255&&buf[1]===254?buf.subarray(2).toString('utf16le'):buf.toString('utf8').replace(/^\uFEFF/,'');
+ let section='',rows=[];
+ for(const line of text.split(/\r?\n/)){
+  const h=line.match(/^\s*\[([^\]]+)\]\s*$/);if(h){section=h[1].toLowerCase();continue;}
+  if(section!=='calls')continue;
+  const m=line.match(/^(\d+)=(.*)$/);if(!m)continue;
+  const a=m[2].split(';');if(a.length!==6||!/^[012]$/.test(a[2])||!/^\d{10}$/.test(a[3])||!/^\d{1,8}$/.test(a[4]))continue;
+  const user=a[0].trim().match(/^(?:sips?:)?(\+?[0-9]{6,15})(?:@[^;\s]+)?$/i);
+  if(!user)continue;
+  rows.push({number:user[1].replace(/^\+/,''),timestamp:Number(a[3])*1000,duration:Number(a[4]),terminal:/^(?:call ended|ended|disconnected|declined|busy here|request terminated|cancelled|canceled|temporarily unavailable|no answer)(?:\b|$)/i.test(a[5].trim())});
+ }
+ return rows;
+}
+function historyFinished(before,after,number,since,now=Date.now()){
+ if(!Array.isArray(before)||!Array.isArray(after)||!Number.isFinite(since)||since<=0||typeof number!=='string'||!/^\+?[0-9]{6,15}$/.test(number))return false;
+ const digits=number.replace(/^\+/,'');
+ return after.some(r=>{
+  if(r.number!==digits||r.timestamp<since-3000||r.timestamp>now+1000||r.duration<0||r.timestamp+r.duration*1000>now+2000)return false;
+  const old=before.filter(x=>x.number===r.number&&x.timestamp===r.timestamp);
+  if(old.some(x=>x.duration===r.duration&&x.terminal===r.terminal))return false;
+  // The engine writes duration on disconnect. Zero-duration calls need explicit terminal info.
+  return (r.duration>0||r.terminal)&&(!old.length||old.every(x=>x.duration<r.duration||!x.terminal&&r.terminal));
+ });
+}
 let startingEngine=false,resettingAccount=false;
 function withoutAccounts(buf){
  if(!Buffer.isBuffer(buf)||buf.length>2*1024*1024)throw Error('INI no válido');
@@ -33,6 +60,7 @@ function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.p
  function saveSelection(v){fs.mkdirSync(path.dirname(file),{recursive:true});const temp=file+'.'+process.pid+'.tmp';try{fs.writeFileSync(temp,JSON.stringify(v),{flag:'wx'});fs.renameSync(temp,file);}finally{fs.rmSync(temp,{force:true});}}
  function saveExe(x,mode='linked'){saveSelection({exe:x,mode});return x;}
  function exe(){try{const x=selection().exe;return typeof x==='string'&&path.isAbsolute(x)&&path.basename(x).toLowerCase()==='infinitysip.exe'&&verifyRuntime(path.dirname(x))?x:'';}catch{return '';}}
+ function historySnapshot(){const x=exe();if(!x||selection().mode!=='bundled')return null;try{const ini=path.join(path.dirname(x),'InfinitySip.ini');if(fs.statSync(ini).size>2*1024*1024)return null;return historyRows(fs.readFileSync(ini));}catch{return null;}}
  function state(){const x=ensurePortable();let data={updates:'unknown',logs:[]};if(x){try{const ini=path.join(path.dirname(x),'InfinitySip.ini');if(fs.statSync(ini).size<=2*1024*1024)data=parseIni(fs.readFileSync(ini));}catch{}}const mode=selection().mode||'linked';return {configured:!!x,accountConfigured:!!x&&hasAccount(path.join(path.dirname(x),'InfinitySip.ini')),selection:mode,bundled:!!bundledDir&&fs.existsSync(path.join(bundledDir,'InfinitySip.exe')),admin:!!isAdmin(),windows:platform==='win32',...data};}
  function ensurePortable(){const old=exe();if(old||platform!=='win32'||selection().mode==='unlinked')return old;try{if(fs.existsSync(file)&&selection().mode!=='bundled'&&selection().exe&&fs.existsSync(selection().exe))return '';if(fs.existsSync(roseDest)){return verifyRuntime(roseDest)?saveExe(path.join(roseDest,'InfinitySip.exe'),'bundled'):'';}if(fs.existsSync(dest)){return verifyRuntime(dest)?saveExe(path.join(dest,'InfinitySip.exe')):'';}if(bundledDir&&fs.existsSync(path.join(bundledDir,'InfinitySip.exe')))return saveExe(stageEngine(bundledDir,roseDest),'bundled');}catch{}return '';}
  async function configure(){if(platform!=='win32'||!isAdmin())return false;const r=await dialog.showOpenDialog(host,{title:'Seleccionar InfinitySip autorizado',properties:['openFile'],filters:[{name:'InfinitySip',extensions:['exe']}]});const x=r.filePaths?.[0];if(r.canceled||!isAdmin()||!x||!path.isAbsolute(x)||path.basename(x).toLowerCase()!=='infinitysip.exe'||!verifyRuntime(path.dirname(x)))return false;const ok=await dialog.showMessageBox(host,{type:'warning',message:'¿Vincular esta instalación local autorizada?',detail:'No se copiarán credenciales ni archivos del programa al navegador.',buttons:['Cancelar','Vincular'],defaultId:0,cancelId:0});if(ok.response!==1||!isAdmin()||!verifyRuntime(path.dirname(x)))return false;saveExe(x);return true;}
@@ -93,6 +121,6 @@ function createBridge({file,isAdmin,dialog,host,bundledDir='',platform=process.p
   }finally{resettingAccount=false;}
  }
  async function confirmExternal(){const r=await dialog.showMessageBox(host,{type:'question',message:'¿Controlar el InfinitySip original que está abierto?',detail:'Hay otra copia verificada del teléfono en esta sesión de Windows. Confirma que corresponde a tu llamada. No se cambiarán cuentas ni servidores.',buttons:['Cancelar','Usar teléfono abierto'],defaultId:0,cancelId:0});return r.response===1;}
- return {state,configure,native,startBackground,activate,importClean,control,confirmExternal,unlink,useBundled,resetAccount};
+ return {state,configure,native,startBackground,activate,importClean,control,confirmExternal,unlink,useBundled,resetAccount,historySnapshot};
 }
-module.exports={parseIni,createBridge,hasAccount,withoutAccounts};
+module.exports={parseIni,createBridge,hasAccount,withoutAccounts,historyRows,historyFinished};
