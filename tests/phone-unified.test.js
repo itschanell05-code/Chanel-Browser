@@ -9,3 +9,13 @@ assert.deepEqual(normalize({available:false,reason:'probe',processCount:2,ownRun
 const release=fs.readFileSync(path.join(__dirname,'../.github/workflows/release.yml'),'utf8');assert(release.includes('CHANEL_SIP_BUNDLE_URL'));assert(release.includes('CHANEL_PHONE_RELEASE_APPROVED'));assert(release.includes('dist:phone'));console.log('Unified installer: engine hashes, clean template, account guard, release gate OK');
 assert.equal(normalize({available:false,reason:'unlinked'}).reason,'unlinked');
 const bridgeSource=fs.readFileSync(path.join(__dirname,'../app/phone-bridge.js'),'utf8');assert(bridgeSource.includes("saveSelection({mode:'unlinked'})"));assert(bridgeSource.includes("selection().mode==='bundled'"));assert(bridgeSource.includes('probe.processCount!==0'));assert(bridgeSource.includes("stageEngine(bundledDir,roseDest,roseManifest)"));
+
+const {withoutAccounts}=require('../app/phone-bridge');
+const input='[Settings]\r\naccountId=2\r\nvolumeInput=70\r\nlastCallNumber=5550101234\r\n[Account1]\r\npassword=PRIVATE1\r\n[Account2]\r\nserver=PRIVATE2\r\n[Calls]\r\n1=history\r\n[Dialed]\r\n1=old\r\n';
+for(const b of [Buffer.from(input),Buffer.concat([Buffer.from([255,254]),Buffer.from(input,'utf16le')]),Buffer.concat([Buffer.from([239,187,191]),Buffer.from(input)])]){
+ const result=withoutAccounts(b),t=result[0]===255?result.subarray(2).toString('utf16le'):result.toString('utf8');
+ assert(t.includes('accountId=0'));assert(t.includes('volumeInput=70'));assert(t.includes('lastCallNumber=\r\n'));assert(t.includes('[Calls]\r\n1=history'));assert(t.includes('[Dialed]\r\n1=old'));assert(!/PRIVATE|Account[12]/.test(t));
+}
+assert.throws(()=>withoutAccounts(Buffer.from('[Calls]\n1=history')));
+assert.throws(()=>withoutAccounts(Buffer.from('[Settings]\naccountId=1\n[Settings]\naccountId=2')));
+console.log('Account reset: credential sections removed, history/audio retained, BOM preserved and invalid INI rejected');
