@@ -88,19 +88,22 @@ function allowedAuthTransition(raw,top){return googleAuthEnabled()&&googleAuthTo
 function allowedAuthPopup(raw,top,opener){return allowed(opener)&&allowedAuthTransition(raw,top);}
 // Only the identified Google frame gets Storage Access; no global cookie bypass.
 function allowedStorageAccess(permission,requester,top,isMainFrame,embedding){
- if(!['storage-access','top-level-storage-access'].includes(permission)||!allowed(top))return false;
+ const authContext=googleAuthEnabled()&&googleAuthTop(top);
+ if(!['storage-access','top-level-storage-access'].includes(permission)||(!allowed(top)&&!authContext))return false;
  if(permission==='top-level-storage-access')return isMainFrame===true&&googleChatContext(top)&&workspaceURL(requester)&&(!embedding||workspaceURL(embedding));
  if(isMainFrame!==false)return false;
  const u=secureURL(requester),e=embedding?secureURL(embedding):null;
  if(!u||(embedding&&!e))return false;
  const identity=['accounts.google.com','account.google.com','myaccount.google.com','consent.google.com'];
- if(e&&!allowed(embedding)&&!identity.includes(e.hostname)&&!(googleChatContext(top)&&workspaceHost(e.hostname)))return false;
+ const authIdentity=h=>identity.includes(h)||h==='accounts.google.com.co'||h==='accounts.youtube.com';
+ if(e&&!allowed(embedding)&&!identity.includes(e.hostname)&&!(authContext&&authIdentity(e.hostname))&&!(googleChatContext(top)&&workspaceHost(e.hostname)))return false;
+ if(authContext&&authIdentity(u.hostname))return true;
  if(googleAuthEnabled()&&identity.includes(u.hostname))return true;
  return googleChatContext(top)&&workspaceHost(u.hostname);
 }
 function allowedFrame(raw,topURL){
   if(allowed(raw))return true;
-  const regionalContext=googleAuthEnabled()&&(regionalGoogleAccount(topURL)||youtubeAccountFlow(topURL));
+  const regionalContext=googleAuthEnabled()&&googleAuthTop(topURL);
   if((raw==='about:blank'||raw==='about:srcdoc')&&(allowed(topURL)||regionalContext))return true;
   if(googleChatContext(topURL)&&typeof raw==='string'){
     if(raw.startsWith('blob:'))return workspaceURL(raw.slice(5));
