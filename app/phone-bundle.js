@@ -53,5 +53,21 @@ function verifyRuntime(dir,expected){
  if(path.relative(root,real)!==path.normalize(rel)||!fs.statSync(real).isFile()||crypto.createHash('sha256').update(fs.readFileSync(real)).digest('hex')!==hash)return false;
  }return true;}catch{return false;}
 }
+// Same pinned runtime hashes as verifyRuntime; streams bound memory and yield to the UI.
+async function digestAsync(file){const h=crypto.createHash('sha256');for await(const chunk of fs.createReadStream(file,{highWaterMark:128*1024}))h.update(chunk);return h.digest('hex');}
+async function verifyRuntimeAsync(dir,expected){
+ try{
+  const root=await fs.promises.realpath(dir),exe=await fs.promises.realpath(path.join(root,'InfinitySip.exe'));
+  if(path.relative(root,exe)!=='InfinitySip.exe'||!(await fs.promises.stat(exe)).isFile())return false;
+  const h=await digestAsync(exe);
+  expected=expected||(h===roseManifest['InfinitySip.exe']?roseManifest:h===manifest['InfinitySip.exe']?manifest:null);
+  if(!expected||expected['InfinitySip.exe']!==h)return false;
+  for(const [rel,hash] of Object.entries(expected)){
+   if(rel==='InfinitySip.exe'||!/\.(exe|dll)$/i.test(rel))continue;
+   const real=await fs.promises.realpath(path.join(root,rel));
+   if(path.relative(root,real)!==path.normalize(rel)||!(await fs.promises.stat(real)).isFile()||await digestAsync(real)!==hash)return false;
+  }return true;
+ }catch{return false;}
+}
 function verifyClean(dir,expected=roseManifest){try{const root=fs.realpathSync(dir);return Object.entries(expected).every(([rel,hash])=>{const file=fs.realpathSync(path.join(root,rel));return path.relative(root,file)===path.normalize(rel)&&fs.statSync(file).isFile()&&digest(file)===hash;});}catch{return false;}}
-module.exports={manifest,roseManifest,stageEngine,verifyRuntime,verifyClean};
+module.exports={manifest,roseManifest,stageEngine,verifyRuntime,verifyRuntimeAsync,verifyClean};
