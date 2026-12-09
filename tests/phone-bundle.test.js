@@ -10,3 +10,10 @@ const {verifyRuntime}=require('../app/phone-bundle');const rr=fs.mkdtempSync(pat
 const phoneHTML=fs.readFileSync(path.join(__dirname,'../app/phone.html'),'utf8');assert(phoneHTML.includes('Agregar cuenta')&&phoneHTML.includes('Eliminar cuenta')&&phoneHTML.includes('Add Account / Edit Account'));assert(phoneHTML.includes('Las credenciales no pasan por Chanel Browser.'));assert.equal(manifest['InfinitySip.exe'],'0bbc4704194af6126318844115916f9236a2f22ea12e79ee2b692b7882e4c93a');
 
 const {createBridge}=require('../app/phone-bridge');const source=fs.readFileSync(path.join(__dirname,'../app/phone-bridge.js'),'utf8');assert(source.includes('function ensurePortable()'));assert(source.includes("if(platform!=='win32'||ensurePortable()||fs.existsSync(file))return false;"));assert(source.includes('verifyRuntime(dest)?saveExe'));assert(!source.includes("async function importClean(){if(platform!=='win32'||!isAdmin()"));console.log('Portable initialization and exact package import available without admin');
+
+(async()=>{const {verifyRuntimeAsync}=require('../app/phone-bundle'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'sip-async-'));try{
+ const exe=path.join(dir,'InfinitySip.exe'),dll=path.join(dir,'test.dll'),hash=x=>crypto.createHash('sha256').update(x).digest('hex');
+ fs.writeFileSync(exe,'approved');fs.writeFileSync(dll,'library');const expected={'InfinitySip.exe':hash('approved'),'test.dll':hash('library')};
+ assert(await verifyRuntimeAsync(dir,expected));fs.writeFileSync(dll,'changed');assert(!await verifyRuntimeAsync(dir,expected));fs.writeFileSync(dll,'library');fs.writeFileSync(exe,'changed');assert(!await verifyRuntimeAsync(dir,expected));
+ console.log('SIP asynchronous SHA-256 rejects changed binary and DLL');
+}finally{fs.rmSync(dir,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
