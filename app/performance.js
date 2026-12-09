@@ -8,6 +8,7 @@ function profile({total=os.totalmem(),free=os.freemem(),cores=os.availableParall
  const spec={low:{name:'Bajo consumo',idleMs:120000,cacheMiB:128,sockets:1},balanced:{name:'Equilibrado',idleMs:300000,cacheMiB:512,sockets:1},ultra:{name:'Ultra rendimiento',idleMs:900000,cacheMiB:1024,sockets:2}}[tier];
  return {tier,ramMiB,freeMiB,cores,platform,...spec};
 }
+function memoryPressure(spec,free=os.freemem()){return free<Math.max(512*MiB,Math.min(2048*MiB,spec.ramMiB*MiB*.08));}
 function idleDelay(spec,free=os.freemem()){return free<512*MiB?Math.min(spec.idleMs,120000):spec.idleMs;}
 function safeReadURL(raw){try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname==='www.google.com'&&!u.port&&!u.username&&!u.password&&u.pathname==='/search'&&u.searchParams.has('q');}catch{return false;}}
 function canSleep(t,{now=Date.now(),delay,active,loading,audible,capturing,popup,downloads,history}={}){
@@ -21,4 +22,4 @@ function observeGPU(app,file,trace=()=>{},now=Date.now){
  let failures=[];app.on('child-process-gone',(_e,d)=>{if(d?.type!=='GPU'||!['crashed','abnormal-exit','oom','launch-failed','integrity-failure'].includes(d.reason))return;const t=now();failures=failures.filter(x=>t-x<120000);failures.push(t);if(failures.length!==2)return;try{fs.writeFileSync(file,JSON.stringify({time:t}),{mode:0o600});trace('GPU: fallos repetidos; modo gráfico seguro en el próximo arranque.');}catch{}});
 }
 function createPreconnect(spec,net){const sessions=new WeakMap();return (ses,raw,allowed)=>{try{if(typeof ses?.preconnect!=='function'||net.isOnline?.()===false||!allowed(raw))return;const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.port)return;let last=sessions.get(ses);if(!last){last=new Map();sessions.set(ses,last);}const key=u.origin,now=Date.now();if(last.has(key)&&now-last.get(key)<60000)return;if(last.size>=24)last.delete(last.keys().next().value);last.set(key,now);ses.preconnect({url:key,numSockets:spec.sockets});}catch{}};}
-module.exports={profile,idleDelay,safeReadURL,canSleep,safeHistory,retryDelay,gpuFallback,observeGPU,createPreconnect};
+module.exports={profile,memoryPressure,idleDelay,safeReadURL,canSleep,safeHistory,retryDelay,gpuFallback,observeGPU,createPreconnect};
