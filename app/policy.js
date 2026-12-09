@@ -1,6 +1,6 @@
 'use strict';
 const sites=[{name:'OkDinero',host:'cc.exprescredito.com',tag:'OD'},{name:'CashMax',host:'cc.cashimax.com',tag:'CM'},{name:'Rapikredito',host:'cc.rapikredito.com',tag:'RK'},{name:'Proyecciones',host:'chanelproyecciones.space',tag:'CP'},{name:'Gmail',host:'mail.google.com',tag:'M'},{name:'Google Meet',host:'meet.google.com',tag:'GM'},{name:'CEP',host:'www.banxico.org.mx',url:'https://www.banxico.org.mx/cep/',tag:'$'},{name:'CURP',host:'www.gob.mx',url:'https://www.gob.mx/curp/',tag:'ID'}];
-const initial=[...sites.map(s=>s.url?new URL(s.url).hostname+new URL(s.url).pathname:s.host),'chanel-ne.netlify.app','www.chanelproyecciones.space','accounts.google.com','account.google.com','myaccount.google.com','oauth2.googleapis.com','gmail.googleapis.com','apis.google.com','consent.google.com','www.gmail.com','gmail.com','banxico.org.mx/cep/','gob.mx/curp/','consultas.curp.gob.mx','www.curp.gob.mx','curp.gob.mx','www.renapo.gob.mx'];
+const initial=[...sites.map(s=>s.url?new URL(s.url).hostname+new URL(s.url).pathname:s.host),'chanel-ne.netlify.app','www.chanelproyecciones.space','accounts.google.com','account.google.com','myaccount.google.com','oauth2.googleapis.com','gmail.googleapis.com','apis.google.com','consent.google.com','www.gmail.com','gmail.com','banxico.org.mx/cep/','gob.mx/curp/','consultas.curp.gob.mx','www.curp.gob.mx','curp.gob.mx','www.renapo.gob.mx','chatgpt.com','auth.openai.com'];
 function normalize(raw){if(typeof raw!=='string'||!raw.trim())return '';let s=raw.trim();if(!/^[a-z][a-z0-9+.-]*:/i.test(s))s='https://'+s;try{return new URL(s).href;}catch{return '';}}
 function parseRule(raw){try{if(typeof raw!=='string'||raw.length>500||/[?#*]/.test(raw))return null;const u=new URL(normalize(raw));if(u.protocol!=='https:'||u.username||u.password||u.port||!u.hostname.includes('.')||! /^[a-z0-9.-]+$/.test(u.hostname))return null;return u.hostname+(u.pathname==='/'?'':u.pathname.replace(/\/+$/,'')+'/');}catch{return null;}}
 const defaultConfig={domains:initial.map(parseRule),screenshots:true,downloads:true,media:false};let config=defaultConfig;
@@ -135,6 +135,7 @@ function allowedFrame(raw,topURL){
     if(pdfFrame(raw,topURL)||workspaceFrameURL(raw))return true;
   }
   const u=secureURL(raw);if(!u)return false;
+  if(allowed(topURL)&&['chatgpt.com','auth.openai.com'].includes(secureURL(topURL)?.hostname)&&u.hostname==='challenges.cloudflare.com')return true;
   if(['www.google.com','www.recaptcha.net','recaptcha.google.com'].includes(u.hostname)&&u.pathname.startsWith('/recaptcha/'))return true;
   if(googleAuthEnabled()&&((allowed(topURL)||regionalContext)&&googleAuthAux(raw)||googleAuthTop(topURL)&&(regionalGoogleAccount(raw)||youtubeAccountFlow(raw))))return true;
   if(!googleContext(topURL)&&!regionalContext)return false;
