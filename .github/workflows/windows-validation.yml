@@ -1,0 +1,32 @@
+name: Validación Windows oficial
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-validation.yml', 'app/**', 'native/**', 'scripts/**', 'tests/**', 'package.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chanel-windows-validation
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pruebas del navegador
+        run: npm test
+      - name: Compilar y verificar puente C#
+        run: node scripts/build-phone-native.js
+      - name: Verificar configuración de publicación
+        shell: pwsh
+        env:
+          RELEASE_APPROVED: ${{ vars.CHANEL_PHONE_RELEASE_APPROVED }}
+          SIP_BUNDLE_URL: ${{ secrets.CHANEL_SIP_BUNDLE_URL }}
+        run: |
+          if ($env:RELEASE_APPROVED -ne '1') { Write-Warning 'Falta autorización de publicación CHANEL_PHONE_RELEASE_APPROVED=1.' }
+          if (!$env:SIP_BUNDLE_URL -or !$env:SIP_BUNDLE_URL.StartsWith('https://')) { Write-Warning 'Falta el secreto CHANEL_SIP_BUNDLE_URL con la URL HTTPS del paquete autorizado.' }
+          if ($env:RELEASE_APPROVED -eq '1' -and $env:SIP_BUNDLE_URL -and $env:SIP_BUNDLE_URL.StartsWith('https://')) { Write-Host 'Configuración de publicación presente; la integridad del paquete se comprueba en release.yml.' }
