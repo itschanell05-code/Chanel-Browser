@@ -39,7 +39,7 @@ internal static class NativePhone {
  static bool VisibleWithin(IntPtr h,IntPtr root){for(int i=0;i<32&&h!=IntPtr.Zero;i++,h=GetParent(h)){if(h==root)return true;if((GetWindowLong(h,-16)&0x10000000)==0)return false;}return false;}
  static bool ForegroundNative(Panel p){uint pid;GetWindowThreadProcessId(GetForegroundWindow(),out pid);return pid==(uint)p.Pid;}
  // Keep the live native window available to its controls, but remove its topmost position.
- static bool Background(Panel p){uint pid;GetWindowThreadProcessId(p.Root,out pid);if(pid!=(uint)p.Pid)return false;var f=new FlashInfo{size=(uint)Marshal.SizeOf(typeof(FlashInfo)),hwnd=p.Root,flags=0};FlashWindowEx(ref f);if(!IsWindowVisible(p.Root))return true;bool ok=SetWindowPos(p.Root,new IntPtr(1),0,0,0,0,0x0001|0x0002|0x0010|0x0200);bool wasActive=Pattern(p,1055,InvokePattern.Pattern)!=null;bool wasIdle=MainPanel(p)&&CanDial(p,Status(p))&&Level(p,1144)!=null;if(wasActive||wasIdle){ShowWindowAsync(p.Root,0);System.Threading.Thread.Sleep(100);if((wasActive&&Pattern(p,1055,InvokePattern.Pattern)==null)||(wasIdle&&(!CanDial(p,Status(p))||Level(p,1144)==null))){ShowWindowAsync(p.Root,4);SetWindowPos(p.Root,new IntPtr(1),0,0,0,0,0x0001|0x0002|0x0010|0x0200);return false;}}return ok;}
+ static bool Background(Panel p){uint pid;GetWindowThreadProcessId(p.Root,out pid);if(pid!=(uint)p.Pid)return false;var f=new FlashInfo{size=(uint)Marshal.SizeOf(typeof(FlashInfo)),hwnd=p.Root,flags=0};FlashWindowEx(ref f);if(!IsWindowVisible(p.Root))return true;const uint flags=0x0001|0x0002|0x0010|0x0200;bool ok=SetWindowPos(p.Root,new IntPtr(-2),0,0,0,0,flags);return SetWindowPos(p.Root,new IntPtr(1),0,0,0,0,flags)&&ok;}
  static string ClassName(IntPtr h){var s=new StringBuilder(128);GetClassName(h,s,s.Capacity);return s.ToString();}
  static bool Exact(Process p,string target){
   try{if(p.SessionId!=Process.GetCurrentProcess().SessionId)return false;
@@ -73,8 +73,8 @@ internal static class NativePhone {
   var visibleActive=PreferFull(all.Where(p=>p.Visible&&p.Active).ToList());
   if(visibleActive.Count>0)return visibleActive;
   var known=all.Where(p=>p.Key==remembered).ToList();
-  if(known.Count==1&&known[0].Active)return known;
   var visibleFull=all.Where(p=>p.Visible&&p.Full).ToList();
+  if(known.Count==1&&known[0].Active){var current=visibleFull.Where(p=>p.Pid==known[0].Pid).ToList();if(current.Count>0)return current;return known;}
   if(visibleFull.Count>0)return visibleFull;
   if(known.Count==1&&known[0].Full)return known;
   // A hidden window that was never identified must not be used for destructive actions.
@@ -95,6 +95,9 @@ internal static class NativePhone {
   real.Visible=false;
   if(Select(new List<Panel>{template,real},"real").Single()!=real)return 7;
   if(!ValidNumber("+12345678901")||!ValidNumber("5550101234")||ValidNumber("555;123")||ValidNumber("123")||ValidNumber("sip:user@example.com"))return 8;
+  var visibleIdle=new Panel{Pid=1,Root=new IntPtr(40),Key="idle",Visible=true,Active=false,Full=true};
+  real.Active=true;real.Visible=false;
+  if(Select(new List<Panel>{real,visibleIdle},"real").Single()!=visibleIdle)return 9;
   Console.WriteLine("Phone selection and manual number regression tests passed");return 0;
  }
  static object Pattern(Panel p,int id,AutomationPattern pattern){try{IntPtr h;if(!p.Controls.TryGetValue(id,out h)||!IsWindowEnabled(h)||!VisibleWithin(h,p.Root))return null;object o;return AutomationElement.FromHandle(h).TryGetCurrentPattern(pattern,out o)?o:null;}catch{return null;}}
@@ -102,6 +105,8 @@ internal static class NativePhone {
   foreach(var h in p.Children.Where(h=>ClassName(h)=="msctls_statusbar32"))try{var a=AutomationElement.FromHandle(h);add(a.Current.Name);foreach(AutomationElement n in a.FindAll(TreeScope.Descendants,Condition.TrueCondition))add(n.Current.Name);}catch{}
   foreach(var x in new[]{"connected","calling","ringing","connecting","busy","registered","online","unregistered","offline","disconnected","ready"})if(states.Contains(x))return x;return "unknown";
  }
+ static bool EndConfirmed(Panel p){if(p.Active||Pattern(p,1055,InvokePattern.Pattern)!=null)return false;string s=Status(p);return s=="online"||s=="registered"||s=="ready"||s=="offline"||s=="unregistered"||s=="disconnected"||s=="busy";}
+ static bool SameProcess(Panel a,Panel b){return a.Pid==b.Pid&&String.Join(":",a.Key.Split(':').Take(2))==String.Join(":",b.Key.Split(':').Take(2));}
  static int? Level(Panel p,int id){try{var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)return null;var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)return null;return (int)Math.Round(v.Value);}catch{return null;}}
  static bool? Mute(Panel p,int id){try{var x=Pattern(p,id,TogglePattern.Pattern) as TogglePattern;if(x==null||x.Current.ToggleState==ToggleState.Indeterminate)return null;return x.Current.ToggleState==ToggleState.On;}catch{return null;}}
  static void Step(Panel p,int id,int delta){var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)throw new InvalidOperationException();var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)throw new InvalidOperationException();int desired=(int)Math.Round(Math.Max(0,Math.Min(100,v.Value+delta)));IntPtr result;uint pid;IntPtr hwnd=p.Controls[id];GetWindowThreadProcessId(hwnd,out pid);if(pid!=(uint)p.Pid||SendMessageTimeout(hwnd,1024+34,IntPtr.Zero,new IntPtr(desired),2,800,out result)==IntPtr.Zero)throw new InvalidOperationException();}
@@ -123,14 +128,18 @@ internal static class NativePhone {
    var p=candidates[0];using(var proc=Process.GetProcessById(p.Pid)){p.External=!Exact(proc,target);}
    var status=Status(p);var end=Pattern(p,1055,InvokePattern.Pattern) as InvokePattern;
    if(action!="state"&&action!="background"&&action!="identify"&&p.External&&approvedPid!=p.Pid){Print(new{available=false,reason="external-confirmation"});return 0;}
-   bool backgroundOk=false;
+   bool backgroundOk=false,actionOk=true;
    switch(action){
     case "state":break;
     case "identify":break;
     case "dial":Dial(p,Console.ReadLine());break;
     case "show":if(!ShowWindowAsync(p.Root,9))throw new InvalidOperationException();break;
     case "background":if(!p.External||approvedPid==p.Pid)backgroundOk=Background(p);break;
-    case "hangup":if(end==null)throw new InvalidOperationException();end.Invoke();break;
+    case "hangup":
+     if(end==null)throw new InvalidOperationException();
+     end.Invoke();actionOk=false;
+     for(int i=0;i<8;i++){System.Threading.Thread.Sleep(125);var next=Select(Panels(args[3]=="selected"?target:null,false),p.Key);if(next.Count!=1||!SameProcess(p,next[0]))continue;var updated=next[0];updated.External=p.External;p=updated;if(EndConfirmed(p)){actionOk=true;break;}}
+     break;
     case "mic":Toggle(p,1018);break;
     case "speaker":Toggle(p,1019);break;
     case "volumeUp":Step(p,1144,5);break;
@@ -139,8 +148,8 @@ internal static class NativePhone {
     case "micDown":Step(p,1143,-5);break;
     default:throw new ArgumentException();
    }
-   if(action!="state"&&action!="background"&&action!="show"&&action!="identify")backgroundOk=Background(p);
-   Print(new{available=true,panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),backgroundOk=backgroundOk,status=Status(p),canHangup=Pattern(p,1055,InvokePattern.Pattern)!=null,canDial=CanDial(p,Status(p))&&Pattern(p,1055,InvokePattern.Pattern)==null,speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=true});return 0;
+   if(action!="state"&&action!="background"&&action!="show"&&action!="identify"&&action!="hangup")backgroundOk=Background(p);
+   Print(new{available=true,panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),backgroundOk=backgroundOk,status=Status(p),canHangup=Pattern(p,1055,InvokePattern.Pattern)!=null,canDial=CanDial(p,Status(p))&&Pattern(p,1055,InvokePattern.Pattern)==null,speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=actionOk});return 0;
   }catch{Print(new{available=false,reason="native-unavailable"});return 1;}
  }
 }
