@@ -102,3 +102,40 @@ if(process.isMainFrame){
   if(enabled&&state?.announce)notify('✓ Copiar referencias activado.\nHaz clic en la tabla de contactos.',4500);
  });
 }
+
+/* Power Text: local, on-demand expansion. No clipboard, network, or page-wide scans. */
+if(process.isMainFrame){
+ const allowedHosts=new Set(['https://cc.exprescredito.com','https://cc.rapikredito.com','https://cc.cashimax.com']);
+ let expansions=new Map(),enabled=false;
+ const word=/(?:^|[\s.,;:!?()[\]{}])([a-zA-Z0-9_-]{1,24}) $/;
+ function expansion(prefix){const m=word.exec(prefix.slice(-26));if(!m)return null;const value=expansions.get(m[1].toLowerCase());return value?{length:m[1].length+1,text:value+' '}:null;}
+ function safeField(e){
+  if(!e||e.disabled||e.readOnly||e.closest('[inert],[aria-disabled="true"],[aria-readonly="true"]'))return false;
+  const info=[e.name,e.id,e.autocomplete,e.placeholder,e.getAttribute('aria-label')].join(' ');
+  if(/password|contrase|captcha|otp|verification|verify|verificaci|passcode|pin\b|token|login|usuario|username|email|correo|tel[eé]fono|phone|tarjeta|card|account|cuenta|search|buscar/i.test(info))return false;
+  if(e.closest('form')?.querySelector('input[type="password"]'))return false;
+  return true;
+ }
+ function expand(e){
+  if(!enabled||!allowedHosts.has(location.origin)||!e.isTrusted||e.isComposing||e.inputType!=='insertText'||e.data!==' '||document.hidden)return;
+  const field=e.target;if(!safeField(field))return;
+  if(field instanceof HTMLTextAreaElement||field instanceof HTMLInputElement&&field.type==='text'){
+   const end=field.selectionEnd;if(!Number.isInteger(end)||field.selectionStart!==end)return;
+   const change=expansion(field.value.slice(Math.max(0,end-26),end));if(!change||field instanceof HTMLInputElement&&/[\r\n]/.test(change.text))return;
+   if(field.maxLength>=0&&field.value.length-change.length+change.text.length>field.maxLength)return;
+   field.setRangeText(change.text,end-change.length,end,'end');
+   field.dispatchEvent(new InputEvent('input',{bubbles:true,composed:true,inputType:'insertReplacementText',data:change.text}));return;
+  }
+  // Rich editors: only replace plain text within the current text node, never cross formatting boundaries.
+  if(!field.isContentEditable)return;
+  const sel=document.getSelection();if(!sel?.isCollapsed||sel.rangeCount!==1||sel.anchorNode?.nodeType!==3||!field.contains(sel.anchorNode))return;
+  const node=sel.anchorNode,end=sel.anchorOffset,change=expansion(node.data.slice(Math.max(0,end-26),end));if(!change)return;
+  const range=document.createRange();range.setStart(node,end-change.length);range.setEnd(node,end);sel.removeAllRanges();sel.addRange(range);
+  if(!document.execCommand('insertText',false,change.text)){range.collapse(false);sel.removeAllRanges();sel.addRange(range);}
+ }
+ ipcRenderer.on('ne:power-text',(_e,state)=>{
+  const next=state?.enabled===true&&allowedHosts.has(location.origin);
+  expansions=new Map((next&&Array.isArray(state.shortcuts)?state.shortcuts:[]).slice(0,200).map(x=>[x.key,x.text]));
+  if(next!==enabled){enabled=next;if(enabled)document.addEventListener('input',expand,true);else document.removeEventListener('input',expand,true);}
+ });
+}
