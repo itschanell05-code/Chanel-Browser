@@ -33,9 +33,11 @@
   const r=await call('notes');if(!root.isConnected)return;if(r?.error){status.textContent=r.error;saveBtn.disabled=add.disabled=true;return;}items=r?.notes||[];draw();set(items[0]);status.textContent='Guarda antes de cerrar.';
  }
  function gemini(root){
-  const status=node('p','','hint');const open=button('Abrir ChatGPT',async()=>{const r=await call('openAI');if(r?.error)status.textContent=r.error;},'primary full');
-  const external=button('Abrir en navegador del sistema',async()=>{const r=await call('openAIExternal');if(r?.error)status.textContent=r.error;},'full');
-  root.append(node('div','✦','ai-mark'),node('strong','¿En qué te puedo ayudar?','ai-title'),node('p','Conversa, redacta textos y resuelve dudas con ChatGPT. No necesitas una clave API ni Google Cloud.','hint'),open,external,status,node('p','El servicio oficial tiene un plan gratuito con límites. Inicia sesión si se solicita. No compartas datos confidenciales de clientes.','hint'));
+  const status=node('span','Cargando ChatGPT…','ai-status');
+  const retry=button('Reintentar',async()=>{const r=await call('openAI');if(r?.error)status.textContent=r.error;},'ai-action');
+  const external=button('Abrir fuera',async()=>{const r=await call('openAIExternal');if(r?.error)status.textContent=r.error;},'ai-action');
+  root.append(row(status,retry,external),node('div','El chat oficial de ChatGPT aparecerá aquí. Si el acceso falla, utiliza Reintentar o Abrir fuera.','ai-placeholder'));
  }
+ window.ne?.onAIStatus?.(message=>{const status=document.querySelector('.ai-status');if(status)status.textContent=String(message).slice(0,200);});
  window.drawQuickTool=(mode,parent)=>{const root=node('div',undefined,'quick-stack');parent.append(root);if(mode==='calculator')calculator(root);else if(mode==='notes')notes(root);else if(mode==='gemini')gemini(root);};
 })();
