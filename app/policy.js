@@ -68,9 +68,13 @@ function pdfResource(raw,top,frameURL){
  try{const u=new URL(raw);return u.protocol==='chrome:'&&['resources','theme'].includes(u.hostname);}catch{return false;}
 }
 // A viewer popup may navigate to related viewer endpoints, not the general Drive UI.
+function workspaceAttachment(raw){
+ const u=secureURL(raw);return !!u&&u.hostname==='mail.google.com'&&/^\/mail(?:\/|$)/.test(u.pathname)&&['att','attachment'].includes(u.searchParams.get('view'));
+}
 function workspaceViewer(raw){
  if(typeof raw==='string'&&raw.startsWith('blob:'))return workspaceURL(raw.slice(5));
  const u=secureURL(raw);if(!u)return false;
+ if(workspaceAttachment(raw))return true;
  const h=u.hostname,path=u.pathname.replace(/^\/u\/\d+(?=\/)/,'').replace(/^\/file\/u\/\d+(?=\/d\/)/,'/file');
  if(['drive.google.com','docs.google.com','sheets.google.com','slides.google.com'].includes(h))
   return /^\/(?:file\/d\/|viewer(?:ng)?(?:\/|$)|uc(?:\/|$)|thumbnail(?:\/|$)|open(?:\/|$)|document\/|spreadsheets\/|presentation\/|drawings\/|embeddedfolderview(?:\/|$)|gview(?:\/|$)|embed(?:\/|$))/.test(path);
