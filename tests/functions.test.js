@@ -56,3 +56,34 @@ assert(matches('5550000123','555****23'));assert(matches('6660000456','666****56
 
 assert.equal(f.cleanPrefs(null).powerText,false);assert.deepEqual(f.cleanShortcuts([{key:'NN',text:' no contesta '},{key:'nn',text:'duplicado'},{key:'bad key',text:'x'}]),[{key:'nn',text:'no contesta'}]);assert.deepEqual(f.cleanPrefs({shortcuts:[]}).shortcuts,[]);
 assert(pre.includes("ipcRenderer.on('ne:power-text'"));assert(pre.includes("e.inputType!=='insertText'"));assert(pre.includes("field.setRangeText"));assert(pre.includes("input[type=\"password\"]"));assert(main.includes("lastShellSig!==sig"));assert(main.includes("visible&&t.lastBounds"));assert(dock.includes("clearTimeout(syncTimer)"));
+
+function testPowerText(host){
+ const listeners=new Map(),ipc=new Map();
+ class TextField{
+  constructor(value,type='text'){this.value=value;this.type=type;this.selectionStart=this.selectionEnd=value.length;this.maxLength=-1;this.events=0;}
+  closest(){return null;}getAttribute(){return null;}
+  setRangeText(text,start,end){this.value=this.value.slice(0,start)+text+this.value.slice(end);this.selectionStart=this.selectionEnd=start+text.length;}
+  dispatchEvent(){this.events++;}
+ }
+ class Textarea extends TextField{}
+ const doc={hidden:false,addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:(name,fn)=>{if(listeners.get(name)===fn)listeners.delete(name);}};
+ vm.runInNewContext(pre.slice(pre.indexOf('/* Power Text:')),{process:{isMainFrame:true},location:{origin:'https://'+host},document:doc,ipcRenderer:{on:(n,fn)=>ipc.set(n,fn)},HTMLInputElement:TextField,HTMLTextAreaElement:Textarea,InputEvent:class{}});
+ const toggle=ipc.get('ne:power-text');assert(toggle);assert(!listeners.has('input'));
+ toggle(null,{enabled:true,shortcuts:[{key:'nn',text:'no contesta'},{key:'pp',text:'promesa de pago'}]});
+ const handler=listeners.get('input');assert(handler);
+ const fire=(field,extra={})=>handler({target:field,isTrusted:true,isComposing:false,inputType:'insertText',data:' ',...extra});
+ let field=new Textarea('Resultado: nn ');fire(field);assert.equal(field.value,'Resultado: no contesta ');assert.equal(field.events,1);
+ field=new TextField('NN ');fire(field);assert.equal(field.value,'no contesta ');
+ field=new Textarea('anterior nn final');field.selectionStart=field.selectionEnd=12;fire(field);assert.equal(field.value,'anterior no contesta final');
+ field=new TextField('ann ');fire(field);assert.equal(field.value,'ann ');
+ field=new TextField('nn ','password');fire(field);assert.equal(field.value,'nn ');
+ field=new TextField('nn ');field.name='username';fire(field);assert.equal(field.value,'nn ');
+ field=new Textarea('nn ');fire(field,{isComposing:true});assert.equal(field.value,'nn ');
+ fire(field,{isTrusted:false});assert.equal(field.value,'nn ');
+ fire(field,{inputType:'insertFromPaste'});assert.equal(field.value,'nn ');
+ field.maxLength=4;fire(field);assert.equal(field.value,'nn ');
+ toggle(null,{enabled:false});assert(!listeners.has('input'));
+ toggle(null,{enabled:true,shortcuts:[{key:'nn',text:'nuevo texto'}]});field=new Textarea('nn ');listeners.get('input')({target:field,isTrusted:true,inputType:'insertText',data:' '});assert.equal(field.value,'nuevo texto ');
+}
+for(const host of f.hosts)testPowerText(host);
+console.log('Power Text: expansión local, edición, protección de campos, sin expansión al pegar y tres portales simulados OK');
