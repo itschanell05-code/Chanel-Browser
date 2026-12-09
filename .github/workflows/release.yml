@@ -75,7 +75,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = 'v' + (node -p "require('./package.json').version")
-          $assets = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\\.(exe|blockmap)$' -or $_.Name -eq 'latest.yml' } | ForEach-Object { $_.FullName })
+          $version = node -p "require('./package.json').version"
+          $installer = Join-Path $PWD "dist/Chanel-Browser-Setup-$version-x64.exe"
+          $metadata = Join-Path $PWD "dist/latest.yml"
+          if (!(Test-Path $installer) -or !(Test-Path $metadata)) { throw "Faltan archivos de release" }
+          $assets = @($installer, $metadata)
+          if (Test-Path "$installer.blockmap") { $assets += "$installer.blockmap" }
           gh release create $tag @assets --draft --target $env:GITHUB_SHA --title "Chanel Browser $tag" --notes "Instalador conjunto de Chanel Browser y Chanel SIP." --repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { throw "No se creó el borrador" }
       - name: Guardar copia de compilación
