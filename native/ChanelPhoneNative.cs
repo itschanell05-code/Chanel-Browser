@@ -310,7 +310,8 @@ internal static class NativePhone {
    // Visibility is managed separately by the browser.
    var callEvents=args[3]=="selected"&&!p.External?ReadEvents(p,target):new List<CallEvent>();
    var lastEvent=callEvents.LastOrDefault();
-   Print(new{available=true,eventKind=lastEvent==null?"":lastEvent.Kind,eventAt=lastEvent==null?0:(lastEvent.Time-621355968000000000L)/10000,eventCaller=lastEvent==null?"":lastEvent.Caller,eventIdle=args[3]=="selected"&&!p.External&&SingleMode(target)&&FinishedEvents(callEvents),panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),windowVisible=IsWindowVisible(p.Root),configurationOpen=ConfigurationOpen(p),backgroundOk=backgroundOk,status=Status(p),canHangup=EndButton(p),canDial=CanDial(p,Status(p))&&!EndButton(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),hangupDiagnostic=hangupDiagnostic,actionOk=actionOk});return 0;
+   var lastBegin=lastEvent==null?null:callEvents.LastOrDefault(e=>e.Kind!="end"&&e.Caller==lastEvent.Caller&&e.Time<=lastEvent.Time);
+   Print(new{available=true,eventKind=lastEvent==null?"":lastEvent.Kind,eventAt=lastEvent==null?0:(lastEvent.Time-621355968000000000L)/10000,eventCaller=lastEvent==null?"":lastEvent.Caller,eventStartedAt=lastBegin==null?0:(lastBegin.Time-621355968000000000L)/10000,eventIdle=args[3]=="selected"&&!p.External&&SingleMode(target)&&FinishedEvents(callEvents),panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),windowVisible=IsWindowVisible(p.Root),configurationOpen=ConfigurationOpen(p),backgroundOk=backgroundOk,status=Status(p),canHangup=EndButton(p),canDial=CanDial(p,Status(p))&&!EndButton(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),hangupDiagnostic=hangupDiagnostic,actionOk=actionOk});return 0;
   }catch{Print(new{available=false,reason="native-unavailable"});return 1;}
  }
 }
