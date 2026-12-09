@@ -18,3 +18,5 @@ try{
  const profiles=[{id:'default'},{id:'other'}];s.saveOpenProfiles(windows,['other','default','other','unknown']);assert.deepEqual(s.loadOpenProfiles(windows,profiles),['other','default']);s.saveOpenProfiles(windows,[]);assert.deepEqual(s.loadOpenProfiles(windows,profiles),['other','default']);
  console.log('Restauración: orden, pestaña activa, perfiles, política y datos temporales OK (cifrado simulado)');
 }finally{fs.rmSync(root,{recursive:true,force:true});}
+
+(async()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'chanel-async-session-'));try{const file=path.join(dir,'session.dat'),writer=s.atomicWriter(file);const stale=writer.write(Buffer.from('old'));writer.flush(Buffer.from('latest'));await stale;assert.equal(fs.readFileSync(file,'utf8'),'latest');const a=writer.write(Buffer.from('one')),b=writer.write(Buffer.from('two'));await Promise.all([a,b]);assert.equal(fs.readFileSync(file,'utf8'),'two');assert.deepEqual(fs.readdirSync(dir),['session.dat']);}finally{fs.rmSync(dir,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
