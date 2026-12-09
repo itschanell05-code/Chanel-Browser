@@ -1,5 +1,5 @@
 {
-  "revision": 17,
+  "revision": 18,
   "config": {
     "domains": [
       "cc.exprescredito.com",
@@ -39,7 +39,9 @@
       "www.google.com/url/",
       "www.google.com/sorry/",
       "drive.google.com",
-      "slides.google.com"
+      "slides.google.com",
+      "chatgpt.com",
+      "auth.openai.com"
     ],
     "screenshots": true,
     "downloads": true,
