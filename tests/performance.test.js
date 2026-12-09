@@ -23,3 +23,5 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'chanel-perf-')),file=path.join(d
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
 let calls=0;const ses={preconnect:()=>calls++},warm=perf.createPreconnect({sockets:1},{isOnline:()=>true});warm(ses,url,()=>true);warm(ses,url,()=>true);warm(ses,'https://evil.test/',()=>false);assert.equal(calls,1);
 console.log('Performance: hardware profiles, safe idle tabs, history, retry bounds, preconnect and GPU fallback OK');
+
+const low=perf.profile({total:4*GiB,free:GiB,cores:4});assert(perf.memoryPressure(low,256*1024**2));assert(!perf.memoryPressure(low,GiB));const ultra=perf.profile({total:32*GiB,free:16*GiB,cores:8});assert(perf.memoryPressure(ultra,GiB));assert(!perf.memoryPressure(ultra,8*GiB));
