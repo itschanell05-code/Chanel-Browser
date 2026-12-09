@@ -22,6 +22,12 @@ internal static class NativePhone {
  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder s,int n);
+ [DllImport("user32.dll",SetLastError=true)] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int cx,int cy,uint flags);
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll",SetLastError=true)] static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr w,IntPtr l,uint flags,uint timeout,out IntPtr result);
+ static bool ForegroundNative(Panel p){uint pid;GetWindowThreadProcessId(GetForegroundWindow(),out pid);return pid==(uint)p.Pid;}
+ // Keep the live native window available to its controls, but remove its topmost position.
+ static bool Background(Panel p){uint pid;GetWindowThreadProcessId(p.Root,out pid);return pid==(uint)p.Pid&&SetWindowPos(p.Root,new IntPtr(1),0,0,0,0,0x0001|0x0002|0x0010|0x0200);}
  static string ClassName(IntPtr h){var s=new StringBuilder(128);GetClassName(h,s,s.Capacity);return s.ToString();}
  static bool Exact(Process p,string target){
   try{if(p.SessionId!=Process.GetCurrentProcess().SessionId)return false;
@@ -56,7 +62,7 @@ internal static class NativePhone {
  }
  static int? Level(Panel p,int id){try{var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)return null;var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)return null;return (int)Math.Round(v.Value);}catch{return null;}}
  static bool? Mute(Panel p,int id){try{var x=Pattern(p,id,TogglePattern.Pattern) as TogglePattern;if(x==null||x.Current.ToggleState==ToggleState.Indeterminate)return null;return x.Current.ToggleState==ToggleState.On;}catch{return null;}}
- static void Step(Panel p,int id,int delta){var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)throw new InvalidOperationException();var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)throw new InvalidOperationException();x.SetValue(Math.Max(0,Math.Min(100,v.Value+delta)));}
+ static void Step(Panel p,int id,int delta){var x=Pattern(p,id,RangeValuePattern.Pattern) as RangeValuePattern;if(x==null)throw new InvalidOperationException();var v=x.Current;if(v.IsReadOnly||v.Minimum!=0||v.Maximum!=100)throw new InvalidOperationException();int desired=(int)Math.Round(Math.Max(0,Math.Min(100,v.Value+delta)));IntPtr result;uint pid;IntPtr hwnd=p.Controls[id];GetWindowThreadProcessId(hwnd,out pid);if(pid!=(uint)p.Pid||SendMessageTimeout(hwnd,1024+34,IntPtr.Zero,new IntPtr(desired),2,800,out result)==IntPtr.Zero)throw new InvalidOperationException();}
  static void Toggle(Panel p,int id){var x=Pattern(p,id,TogglePattern.Pattern) as TogglePattern;if(x==null)throw new InvalidOperationException();x.Toggle();}
  static void Print(object data){Console.WriteLine(new JavaScriptSerializer().Serialize(data));}
  [MTAThread] static int Main(string[] args){
@@ -70,9 +76,11 @@ internal static class NativePhone {
    if(candidates.Count!=1){Print(new{available=false,reason=candidates.Count>1?"ambiguous":"no-visible-panel"});return 0;}
    var p=candidates[0];using(var proc=Process.GetProcessById(p.Pid)){p.External=!Exact(proc,target);}
    var status=Status(p);var end=Pattern(p,1055,InvokePattern.Pattern) as InvokePattern;
-   if(action!="state"&&p.External&&approvedPid!=p.Pid){Print(new{available=false,reason="external-confirmation"});return 0;}
+   if(action!="state"&&action!="background"&&p.External&&approvedPid!=p.Pid){Print(new{available=false,reason="external-confirmation"});return 0;}
+   bool backgroundOk=false;
    switch(action){
     case "state":break;
+    case "background":if(!p.External||approvedPid==p.Pid)backgroundOk=Background(p);break;
     case "hangup":if(end==null)throw new InvalidOperationException();end.Invoke();break;
     case "mic":Toggle(p,1018);break;
     case "speaker":Toggle(p,1019);break;
@@ -82,7 +90,8 @@ internal static class NativePhone {
     case "micDown":Step(p,1143,-5);break;
     default:throw new ArgumentException();
    }
-   Print(new{available=true,external=p.External,pid=p.Pid,status=Status(p),canHangup=Pattern(p,1055,InvokePattern.Pattern)!=null,speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=true});return 0;
+   if(action!="state"&&action!="background")backgroundOk=Background(p);
+   Print(new{available=true,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),backgroundOk=backgroundOk,status=Status(p),canHangup=Pattern(p,1055,InvokePattern.Pattern)!=null,speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=true});return 0;
   }catch{Print(new{available=false,reason="native-unavailable"});return 1;}
  }
 }
