@@ -68,13 +68,24 @@ function pdfResource(raw,top,frameURL){
  try{const u=new URL(raw);return u.protocol==='chrome:'&&['resources','theme'].includes(u.hostname);}catch{return false;}
 }
 // A viewer popup may navigate to related viewer endpoints, not the general Drive UI.
+// Chat's human-facing attachment endpoint and explicit Drive/Gmail download URLs.
+function workspaceDownload(raw){
+ const u=secureURL(raw);if(!u)return false;
+ if(u.hostname==='chat.google.com'||u.hostname==='mail.google.com'){
+  if(/^\/(?:u\/\d+\/)?api\/get_attachment_url$/.test(u.pathname)||/^\/chat\/(?:u\/\d+\/)?api\/get_attachment_url$/.test(u.pathname))return u.searchParams.get('url_type')==='DOWNLOAD_URL';
+  return u.hostname==='mail.google.com'&&/^\/mail(?:\/|$)/.test(u.pathname)&&['att','attachment'].includes(u.searchParams.get('view'))&&['1','true'].includes(u.searchParams.get('disp')||u.searchParams.get('download'))||u.hostname==='mail.google.com'&&/^\/mail(?:\/|$)/.test(u.pathname)&&u.searchParams.get('disp')==='safe';
+ }
+ if(u.hostname==='drive.usercontent.google.com')return /^\/download\/?$/.test(u.pathname);
+ if(u.hostname==='drive.google.com')return /^\/(?:u\/\d+\/)?uc\/?$/.test(u.pathname)&&u.searchParams.get('export')==='download';
+ return false;
+}
 function workspaceAttachment(raw){
  const u=secureURL(raw);return !!u&&u.hostname==='mail.google.com'&&/^\/mail(?:\/|$)/.test(u.pathname)&&['att','attachment'].includes(u.searchParams.get('view'));
 }
 function workspaceViewer(raw){
  if(typeof raw==='string'&&raw.startsWith('blob:'))return workspaceURL(raw.slice(5));
  const u=secureURL(raw);if(!u)return false;
- if(workspaceAttachment(raw))return true;
+ if(workspaceAttachment(raw)||workspaceDownload(raw))return true;
  const h=u.hostname,path=u.pathname.replace(/^\/u\/\d+(?=\/)/,'').replace(/^\/file\/u\/\d+(?=\/d\/)/,'/file');
  if(['drive.google.com','docs.google.com','sheets.google.com','slides.google.com'].includes(h))
   return /^\/(?:file\/d\/|viewer(?:ng)?(?:\/|$)|uc(?:\/|$)|thumbnail(?:\/|$)|open(?:\/|$)|document\/|spreadsheets\/|presentation\/|drawings\/|embeddedfolderview(?:\/|$)|gview(?:\/|$)|embed(?:\/|$))/.test(path);
@@ -150,4 +161,4 @@ function allowedFrame(raw,topURL){
   if(h==='drive.google.com'&&/^\/(?:file\/d\/[^/]+\/preview|uc)\/?$/.test(u.pathname))return true;
   return false;
 }
-module.exports={sites,allowed,allowedFrame,googleContext,googleChatContext,allowedAuthPopup,allowedAuthTransition,allowedStorageAccess,allowedClipboardWrite,workspacePermission,workspaceURL,workspaceContentContext,workspaceViewer,workspacePopup,popupFrameContext,pdfResource,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
+module.exports={sites,allowed,allowedFrame,googleContext,googleChatContext,allowedAuthPopup,allowedAuthTransition,allowedStorageAccess,allowedClipboardWrite,workspacePermission,workspaceURL,workspaceContentContext,workspaceViewer,workspaceDownload,workspacePopup,popupFrameContext,pdfResource,normalize,parseRule,validate,apply,defaultConfig,getConfig:()=>config};
