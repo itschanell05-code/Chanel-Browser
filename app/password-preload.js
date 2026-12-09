@@ -1,7 +1,7 @@
 'use strict';
 // Isolated, sandboxed preload. No page-facing API, no network or logging.
 // A password is read only after an explicit consent dialog in the browser.
-const {ipcRenderer,contextBridge}=require('electron');
+const {ipcRenderer,contextBridge,webFrame}=require('electron');
 if(process.isMainFrame&&location.protocol==='https:'&&['cc.exprescredito.com','cc.rapikredito.com','cc.cashimax.com'].includes(location.hostname)){
  let last=0;
  const visible=e=>e instanceof HTMLInputElement&&!e.disabled&&!e.readOnly&&e.getClientRects().length>0;
@@ -43,6 +43,32 @@ if(process.isMainFrame){
  function notify(message,ms=3000){if(!enabled||!document.body)return;if(!toast?.isConnected){toast=document.createElement('div');toast.style.cssText='position:fixed;bottom:24px;right:24px;z-index:2147483647;padding:14px 20px;background:#fff1f7;color:#a32a62;border:1px solid #f5b5d2;border-radius:16px;box-shadow:0 8px 32px #0002;font:600 14px system-ui;max-width:360px;pointer-events:none;white-space:pre-line';document.body.append(toast);}clearTimeout(timer);toast.textContent=message;toast.hidden=false;if(ms)timer=setTimeout(()=>{toast.hidden=true;},ms);}
  const read=row=>({id:row.getAttribute('rowid'),mask:clean(row.cells[0]?.querySelector('.inline-flex > span')?.textContent||row.cells[0]?.textContent),type:clean(row.cells[1]?.textContent),name:clean(row.cells[3]?.textContent)});
  const firstTwo=table=>[...table.querySelectorAll('tbody > tr.vxe-body--row')].slice(0,2);
+ // Renew the gesture only for the two existing Copy buttons in the clicked table.
+ // No permission changes, direct API calls, hidden-number guessing or page-facing IPC.
+ function clickWithGesture(expected,index,url){
+  if(location.href!==url||document.hidden||![0,1].includes(index))return false;
+  const clean=s=>String(s??'').replace(/[\t\r\n]+/g,' ').trim();
+  const selector='button[data-tracking-name="Copiar teléfono del contacto"]';
+  const candidates=[...document.querySelectorAll('.vxe-table--render-wrapper')].map(w=>{
+   const t=w.querySelector('.vxe-table--main-wrapper table.vxe-table--body');
+   if(!t)return null;
+   const headers=[...w.querySelectorAll('.vxe-table--main-wrapper table.vxe-table--header th')].map(h=>clean(h.textContent).toLowerCase());
+   if(!['nombre','tipo de teléfono','relación con el contacto'].every(h=>headers.includes(h)))return null;
+   const rows=[...t.querySelectorAll('tbody > tr.vxe-body--row')].slice(0,2);
+   const snapshot=rows.map(row=>({id:row.getAttribute('rowid'),mask:clean(row.cells[0]?.querySelector('.inline-flex > span')?.textContent||row.cells[0]?.textContent),type:clean(row.cells[1]?.textContent),name:clean(row.cells[3]?.textContent)}));
+   return JSON.stringify(snapshot)===expected?rows:null;
+  }).filter(Boolean);
+  if(candidates.length!==1)return false;
+  const buttons=candidates[0][index]?.querySelectorAll(selector);
+  if(buttons?.length!==1)return false;
+  const b=buttons[0];
+  if(!b.isConnected||b.disabled||b.getAttribute('aria-disabled')==='true')return false;
+  b.click();return true;
+ }
+ async function pressCopy(snapshot,index,url){
+  const code='('+clickWithGesture.toString()+')('+JSON.stringify(snapshot)+','+index+','+JSON.stringify(url)+')';
+  return await webFrame.executeJavaScriptInIsolatedWorld(1003,[{code}],true)===true;
+ }
  async function onReferenceClick(e){
   if(!enabled||!supported()||busy||!e.isTrusted||e.button!==0||document.hidden||!e.target.closest||e.target.closest('button,a,input,select,textarea,[role="button"]'))return;
   const wrapper=e.target.closest('.vxe-table--render-wrapper'),table=wrapper?.querySelector(MAIN);if(!table)return;
@@ -62,9 +88,10 @@ if(process.isMainFrame){
     verify();notify(i===0?'Copiando titular…':'Copiando primera referencia…',0);
     await call('prepare',{index:i});
     const b=verify()[i].querySelector(BTN);if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')throw Error('Botón de copia no disponible en fila '+(i+1)+'.');
-    b.click();let ok=false;
-    for(let a=0;a<25;a++){await sleep(120);verify();if((await call('poll',{index:i}))?.ok){ok=true;break;}}
-    if(!ok)throw Error('No se pudo verificar el teléfono de la fila '+(i+1)+'.');
+    if(!await pressCopy(snapshot,i,url))throw Error('El botón de copia de la fila '+(i+1)+' cambió o no está disponible.');
+    let ok=false,reason='unchanged';
+    for(let a=0;a<35;a++){await sleep(120);verify();const result=await call('poll',{index:i});if(result?.ok){ok=true;break;}reason=result?.reason||reason;}
+    if(!ok){const detail=reason==='unchanged'?'El portal no escribió en el portapapeles.':reason==='mismatch'?'El número copiado no coincide con la fila.':'El portal devolvió un formato de teléfono no válido.';throw Error('Fila '+(i+1)+': '+detail);}
    }
    verify();await call('finish');ticket=null;notify('✓ 1 referencia copiada.\nPega en Excel con Ctrl + V.');
   }catch(err){if(ticket)try{await ipcRenderer.invoke('ne:reference-copy','cancel',{ticket});}catch{}if(enabled&&epoch===generation)notify('No se completó la copia.\n'+err.message,5500);}finally{busy=false;}
