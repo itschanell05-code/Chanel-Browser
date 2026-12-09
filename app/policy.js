@@ -73,7 +73,7 @@ function workspaceDownload(raw){
  const u=secureURL(raw);if(!u)return false;
  if(u.hostname==='chat.google.com'||u.hostname==='mail.google.com'){
   if(/^\/(?:u\/\d+\/)?api\/get_attachment_url$/.test(u.pathname)||/^\/chat\/(?:u\/\d+\/)?api\/get_attachment_url$/.test(u.pathname))return u.searchParams.get('url_type')==='DOWNLOAD_URL';
-  return u.hostname==='mail.google.com'&&/^\/mail(?:\/|$)/.test(u.pathname)&&['att','attachment'].includes(u.searchParams.get('view'))&&['1','true'].includes(u.searchParams.get('disp')||u.searchParams.get('download'))||u.hostname==='mail.google.com'&&/^\/mail(?:\/|$)/.test(u.pathname)&&u.searchParams.get('disp')==='safe';
+  return u.hostname==='mail.google.com'&&/^\/mail(?:\/|$)/.test(u.pathname)&&['att','attachment'].includes(u.searchParams.get('view'))&&(['safe','1','true'].includes(u.searchParams.get('disp'))||['1','true'].includes(u.searchParams.get('download')));
  }
  if(u.hostname==='drive.usercontent.google.com')return /^\/download\/?$/.test(u.pathname);
  if(u.hostname==='drive.google.com')return /^\/(?:u\/\d+\/)?uc\/?$/.test(u.pathname)&&u.searchParams.get('export')==='download';
