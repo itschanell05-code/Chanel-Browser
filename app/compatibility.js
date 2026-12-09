@@ -18,6 +18,7 @@ function safeDomain(raw){
 // Only fixed diagnostic categories are kept; never retain console messages or URL paths.
 function oauthProject(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['chanelproyecciones.space','www.chanelproyecciones.space'].includes(u.hostname);}catch{return false;}}
 function oauthGoogle(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['accounts.google.com','accounts.google.com.co','accounts.youtube.com','gsi.google.com','consent.google.com','account.google.com','myaccount.google.com'].includes(u.hostname);}catch{return false;}}
+function oauthRejection(raw){try{const u=new URL(raw);return oauthGoogle(raw)&&/^\/(?:v[0-9]+\/)?signin\/(?:rejected|unsupportedbrowser|unsupported_browser)(?:\/|$)/i.test(u.pathname);}catch{return false;}}
 function oauthConsole(message){if(typeof message!=='string')return null;
  if(/\bdisallowed_useragent\b/i.test(message))return 'OAUTH_DISALLOWED_USERAGENT';
  if(/\b(?:origin_mismatch|redirect_uri_mismatch)\b/i.test(message))return 'OAUTH_ORIGIN_MISMATCH';
@@ -35,11 +36,11 @@ function createDiagnostics({limit=40,clock=Date.now}={}){
  const rows=new Map();
  return {record(kind,top,target,code){
   if(!['frame','main','image','xhr','media','object','popup','permission','script','stylesheet','font','webSocket','other','oauth'].includes(kind))return;
-  const reason=typeof code==='number'&&Number.isInteger(code)?String(code):typeof code==='string'&&/^(?:net::ERR_[A-Z0-9_]+|POLICY|DENIED|STORAGE_ACCESS_DENIED|TOP_LEVEL_STORAGE_ACCESS_DENIED|CLIPBOARD_WRITE_DENIED|OAUTH_(?:POPUP_OPENED|POPUP_CLOSED|POPUP_DENIED|NAVIGATION|REDIRECT|RENDERER_GONE|DISALLOWED_USERAGENT|ORIGIN_MISMATCH|COOP_WARNING|POPUP_FAILED|POPUP_CLOSED_EARLY|COOP_ABSENT|COOP_SAME_ORIGIN|COOP_ALLOW_POPUPS|COOP_UNSAFE_NONE|COOP_OTHER)|ERROR)$/.test(code)?code:'ERROR';
+  const reason=typeof code==='number'&&Number.isInteger(code)?String(code):typeof code==='string'&&/^(?:net::ERR_[A-Z0-9_]+|POLICY|DENIED|STORAGE_ACCESS_DENIED|TOP_LEVEL_STORAGE_ACCESS_DENIED|CLIPBOARD_WRITE_DENIED|OAUTH_(?:BROWSER_REJECTED|POPUP_OPENED|POPUP_CLOSED|POPUP_DENIED|NAVIGATION|REDIRECT|RENDERER_GONE|DISALLOWED_USERAGENT|ORIGIN_MISMATCH|COOP_WARNING|POPUP_FAILED|POPUP_CLOSED_EARLY|COOP_ABSENT|COOP_SAME_ORIGIN|COOP_ALLOW_POPUPS|COOP_UNSAFE_NONE|COOP_OTHER)|ERROR)$/.test(code)?code:'ERROR';
   const source=safeDomain(top),destination=safeDomain(target);
   const key=[kind,source,destination,reason].join(' | ');
   const row=rows.get(key);rows.delete(key);rows.set(key,{kind,source,destination,reason,count:(row?.count||0)+1,time:clock()});
   while(rows.size>limit)rows.delete(rows.keys().next().value);
  },snapshot(){return [...rows.values()].reverse().map(x=>({...x}));},clear(){rows.clear();}};
 }
-module.exports={navigationInfo,safeDomain,createDiagnostics,oauthProject,oauthGoogle,oauthConsole,oauthCoop};
+module.exports={navigationInfo,safeDomain,createDiagnostics,oauthProject,oauthGoogle,oauthConsole,oauthCoop,oauthRejection};
