@@ -9,8 +9,23 @@ assert.equal(f.supported('https://cc.cashimax.com:444'),false);
 const dock=fs.readFileSync(path.join(__dirname,'../app/functions/dock.js'),'utf8');assert.ok(dock.includes('window.ChanelDock'));assert.ok(dock.includes('destroy()'));assert.ok(dock.includes('cc.rapikredito.com'));assert.ok(!dock.includes('require('));console.log('Funciones: Dock original, dominios exactos y activación predeterminada OK');
 
 assert.equal(f.cleanPrefs(null).references,false);assert.equal(f.cleanPrefs({references:true}).references,true);assert.equal(f.cleanPrefs({references:'true'}).references,false);
-const {createReferenceCopy,matches}=require('../app/functions/references');let clip='original';const copy=createReferenceCopy({readText:()=>clip,writeText:v=>{clip=v;}}),owner={},other={};const rows=[{name:'Titular',mask:'555****123'},{name:'Primera referencia',mask:'666****456'}];
-assert(copy.run(owner,'begin',{rows:[...rows,rows[1]]}).error);let {ticket}=copy.run(owner,'begin',{rows});assert(ticket);assert(copy.run(other,'prepare',{ticket,index:0}).error);assert(copy.run(owner,'prepare',{ticket,index:0}).ok);assert(!copy.run(owner,'poll',{ticket,index:0}).ok);clip='5550000123';assert(copy.run(owner,'poll',{ticket,index:0}).ok);assert(copy.run(owner,'prepare',{ticket,index:1}).ok);clip='6660000456';assert(copy.run(owner,'poll',{ticket,index:1}).ok);assert(copy.run(owner,'finish',{ticket}).ok);assert.equal(clip,'526660000456\tPrimera referencia\tTitular\t5550000123');assert(!matches('5550000123','**********'));({ticket}=copy.run(owner,'begin',{rows}));copy.run(owner,'prepare',{ticket,index:0});copy.cancelOwner(owner);assert.equal(clip,'526660000456\tPrimera referencia\tTitular\t5550000123');
+const {createReferenceCopy,matches}=require('../app/functions/references');
+async function verifyTransaction(){
+ let clip='original';const copy=createReferenceCopy({readText:async()=>clip,writeText:async v=>{await Promise.resolve();clip=v;}}),owner={},other={};const rows=[{name:'Titular',mask:'555****23'},{name:'Primera referencia',mask:'666****56'}];
+ assert((await copy.run(owner,'begin',{rows:[...rows,rows[1]]})).error);
+ let {ticket}=await copy.run(owner,'begin',{rows});assert(ticket);
+ assert((await copy.run(other,'prepare',{ticket,index:0})).error);
+ assert((await copy.run(owner,'prepare',{ticket,index:0})).ok);
+ assert.equal((await copy.run(owner,'poll',{ticket,index:0})).reason,'unchanged');
+ clip='5550000123';assert((await copy.run(owner,'poll',{ticket,index:0})).ok);
+ assert((await copy.run(owner,'prepare',{ticket,index:1})).ok);
+ clip='6660000456';assert((await copy.run(owner,'poll',{ticket,index:1})).ok);
+ assert((await copy.run(owner,'finish',{ticket})).ok);assert.equal(clip,'526660000456\tPrimera referencia\tTitular\t5550000123');
+ assert(!matches('5550000123','**********'));
+ ({ticket}=await copy.run(owner,'begin',{rows}));await copy.run(owner,'prepare',{ticket,index:0});await copy.cancelOwner(owner);assert.equal(clip,'526660000456\tPrimera referencia\tTitular\t5550000123');
+ ({ticket}=await copy.run(owner,'begin',{rows}));assert((await copy.run(owner,'prepare',{ticket,index:0},()=>false)).disabled);
+ console.log('Electron 44+: portapapeles asincrono, dos filas, TSV y cancelacion OK');
+}
 const main=fs.readFileSync(path.join(__dirname,'../app/main.js'),'utf8'),pre=fs.readFileSync(path.join(__dirname,'../app/password-preload.js'),'utf8');assert(main.includes("value.pin!=='1973'"));assert(pre.includes('.slice(0,2)'));assert(pre.includes('!e.isTrusted'));assert(!pre.includes('navigator.clipboard.readText'));console.log('Copiar referencias: una fila, activación local, portapapeles aislado y cancelación OK');
 
 assert(pre.includes("ipcRenderer.on('ne:reference-state'"));assert(pre.includes("document.addEventListener('click',onReferenceClick)"));assert(pre.includes("document.removeEventListener('click',onReferenceClick)"));assert(!pre.includes('rows[0].cells[3]?.contains(e.target)'));assert(!pre.includes('document.hasFocus()'));assert(main.includes('applyDock(w);applyReferences(w,t===current())'));console.log('Referencias: ciclo de activación en páginas abiertas y navegación, restaurado clic original');
@@ -18,7 +33,7 @@ assert(pre.includes("ipcRenderer.on('ne:reference-state'"));assert(pre.includes(
 const vm=require('node:vm');
 async function verifyPortal(host){
  const messages=[],listeners=new Map(),ipc=new Map(),clicks=[0,0,0];let clipboardText='previous';
- const engine=createReferenceCopy({readText:()=>clipboardText,writeText:v=>clipboardText=v}),localOwner={};
+ const engine=createReferenceCopy({readText:async()=>clipboardText,writeText:async v=>{await Promise.resolve();clipboardText=v;}}),localOwner={};
  const values=['5550000123','6660000456','7770000789'],names=['Titular','Primera referencia','Segunda referencia'];
  const makeRows=()=>values.map((value,i)=>({getAttribute:()=>String(i),cells:[{textContent:value.slice(0,3)+'****'+value.slice(-2),querySelector:()=>null},{textContent:'Contacto'},{textContent:'Relación'},{textContent:names[i]}],querySelector:()=>({isConnected:true,disabled:false,getAttribute:()=>null,click:()=>{clicks[i]++;clipboardText=value;currentRows=makeRows();}}),querySelectorAll:()=>[{isConnected:true,disabled:false,getAttribute:()=>null,click:()=>{clicks[i]++;clipboardText=value;currentRows=makeRows();}}]}));
  let currentRows=makeRows();
@@ -35,6 +50,6 @@ async function verifyPortal(host){
  await listeners.get('click')(event);assert.deepEqual(clicks,[1,1,0]);assert.equal(gestures,2);assert.equal(clipboardText,'526660000456\tPrimera referencia\tTitular\t5550000123');assert(messages.some(s=>s.includes('1 referencia copiada')));
  toggle(null,{enabled:false});assert(!listeners.has('click'));
 }
-(async()=>{for(const host of f.hosts)await verifyPortal(host);console.log('Referencias: activación, clic de tabla, renderizado dinámico, copia única y desactivación en tres portales simulados OK');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{await verifyTransaction();for(const host of f.hosts)await verifyPortal(host);console.log('Referencias: activación, clic de tabla, renderizado dinámico, copia única y desactivación en tres portales simulados OK');})().catch(e=>{console.error(e);process.exitCode=1;});
 
 assert(matches('5550000123','555****23'));assert(matches('6660000456','666****56'));assert(!matches('6660000456','555****23'));assert(pre.includes('executeJavaScriptInIsolatedWorld(1003,[{code}],true)'));
