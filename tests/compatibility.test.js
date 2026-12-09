@@ -18,3 +18,5 @@ d.record('image','https://mail.google.com','https://lh3.googleusercontent.com/pr
 assert.equal(d.snapshot().length,2);
 d.clear();assert.equal(d.snapshot().length,0);
 console.log('Compatibilidad: firmas de navegación, privacidad, límites y limpieza OK');
+
+const {oauthRejection}=require('../app/compatibility');assert(oauthRejection('https://accounts.google.com/v3/signin/rejected?secret=x'));assert(!oauthRejection('https://accounts.google.com.evil.com/v3/signin/rejected'));assert(!oauthRejection('https://accounts.google.com/v3/signin/identifier'));
