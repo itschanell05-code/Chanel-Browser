@@ -133,3 +133,5 @@ assert(p.allowedClipboardWrite('clipboard-sanitized-write','https://cc.exprescre
 assert(!p.allowedClipboardWrite('clipboard-sanitized-write','https://cc.exprescredito.com','https://cc.exprescredito.com/other'));
 assert(!p.allowedClipboardWrite('clipboard-sanitized-write','https://cc.cashimax.com','https://cc.cashimax.com/workbench/'));
 p.apply({domains:['example.com/path/'],screenshots:true,downloads:false,media:false});assert(p.allowed('https://example.com/path/a'));assert(!p.allowed('https://example.com/pathology'));assert(!p.allowed('https://cc.cashimax.com'));assert.throws(()=>p.validate({domains:['*.example.com']}));console.log('Pruebas de política correctas');
+
+assert(p.workspaceDownload('https://chat.google.com/u/1/api/get_attachment_url?url_type=DOWNLOAD_URL&attachment_token=test'));assert(p.workspaceDownload('https://drive.usercontent.google.com/download?id=test'));assert(!p.workspaceDownload('https://chat.google.com.evil.test/u/1/api/get_attachment_url?url_type=DOWNLOAD_URL'));assert(!p.workspaceDownload('https://chat.google.com/u/1/api/get_attachment_url?url_type=THUMBNAIL_URL'));
