@@ -14,3 +14,23 @@ assert(copy.run(owner,'begin',{rows:[...rows,rows[1]]}).error);let {ticket}=copy
 const main=fs.readFileSync(path.join(__dirname,'../app/main.js'),'utf8'),pre=fs.readFileSync(path.join(__dirname,'../app/password-preload.js'),'utf8');assert(main.includes("value.pin!=='1973'"));assert(pre.includes('.slice(0,2)'));assert(pre.includes('!e.isTrusted'));assert(!pre.includes('navigator.clipboard.readText'));console.log('Copiar referencias: una fila, activación local, portapapeles aislado y cancelación OK');
 
 assert(pre.includes("ipcRenderer.on('ne:reference-state'"));assert(pre.includes("document.addEventListener('click',onReferenceClick)"));assert(pre.includes("document.removeEventListener('click',onReferenceClick)"));assert(!pre.includes('rows[0].cells[3]?.contains(e.target)'));assert(!pre.includes('document.hasFocus()'));assert(main.includes('applyDock(w);applyReferences(w,t===current())'));console.log('Referencias: ciclo de activación en páginas abiertas y navegación, restaurado clic original');
+
+const vm=require('node:vm');
+async function verifyPortal(host){
+ const messages=[],listeners=new Map(),ipc=new Map(),clicks=[0,0,0];let clipboardText='previous';
+ const engine=createReferenceCopy({readText:()=>clipboardText,writeText:v=>clipboardText=v}),localOwner={};
+ const values=['5550000123','6660000456','7770000789'],names=['Titular','Primera referencia','Segunda referencia'];
+ const makeRows=()=>values.map((value,i)=>({getAttribute:()=>String(i),cells:[{textContent:value.slice(0,3)+'****'+value.slice(-3),querySelector:()=>null},{textContent:'Contacto'},{textContent:'Relación'},{textContent:names[i]}],querySelector:()=>({disabled:false,getAttribute:()=>null,click:()=>{clicks[i]++;clipboardText=value;currentRows=makeRows();}})}));
+ let currentRows=makeRows();
+ const table={querySelectorAll:()=>currentRows};
+ const wrapper={isConnected:true,querySelector:()=>table,querySelectorAll:()=>['Nombre','Tipo de teléfono','Relación con el contacto'].map(textContent=>({textContent}))};
+ const target={closest:s=>s==='.vxe-table--render-wrapper'?wrapper:null};
+ const doc={hidden:false,body:{append(n){n.isConnected=true;}},createElement:()=>({style:{},set textContent(s){messages.push(s);},remove(){this.isConnected=false;}}),addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:(name,fn)=>{if(listeners.get(name)===fn)listeners.delete(name);}};
+ const renderer={on:(name,fn)=>ipc.set(name,fn),invoke:async(_channel,cmd,v)=>engine.run(localOwner,cmd,v)};
+ vm.runInNewContext(pre.slice(pre.indexOf('/* Local isolated preload')),{process:{isMainFrame:true},location:{origin:'https://'+host,href:'https://'+host+'/workbench'},document:doc,ipcRenderer:renderer,setTimeout:(fn,ms)=>{if(ms===120)queueMicrotask(fn);return 1;},clearTimeout:()=>{}});
+ const toggle=ipc.get('ne:reference-state');assert(toggle);assert(!listeners.has('click'));toggle(null,{enabled:true,announce:true});assert(listeners.has('click'));assert(messages.some(s=>s.includes('activado')));
+ const event={target,isTrusted:true,button:0};await listeners.get('click')({...event,isTrusted:false});assert.deepEqual(clicks,[0,0,0]);
+ await listeners.get('click')(event);assert.deepEqual(clicks,[1,1,0]);assert.equal(clipboardText,'526660000456\tPrimera referencia\tTitular\t5550000123');assert(messages.some(s=>s.includes('1 referencia copiada')));
+ toggle(null,{enabled:false});assert(!listeners.has('click'));
+}
+(async()=>{for(const host of f.hosts)await verifyPortal(host);console.log('Referencias: activación, clic de tabla, renderizado dinámico, copia única y desactivación en tres portales simulados OK');})().catch(e=>{console.error(e);process.exitCode=1;});
