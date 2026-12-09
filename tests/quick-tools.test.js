@@ -7,12 +7,12 @@ for(const s of ['1/0','2+','alert(1)','1;2','(2','Infinity',''])assert.throws(()
  const file=path.join(dir,'tools.dat'),safeStorage={isEncryptionAvailable:()=>true,getSelectedStorageBackend:()=> 'test',encryptString:s=>Buffer.from(s).map(x=>x^123),decryptString:b=>b.map(x=>x^123).toString()};
  let calls=0;const key='test_key_abcdefghijklmnopqrstuvwxyz';const fetcher=async(url,opts)=>{calls++;assert.equal(url,ENDPOINT);assert.equal(opts.headers['x-goog-api-key'],key);assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');assert.deepEqual(JSON.parse(opts.body).contents,[{role:'user',parts:[{text:'Hola'}]}]);return {ok:true,text:async()=>JSON.stringify({candidates:[{content:{parts:[{text:'Respuesta'}]}}]})};};
  const t=createTools({file,safeStorage,fetcher});assert.deepEqual(await t.run('status'),{configured:false});assert.equal(calls,0);
- const a=(await t.run('saveNote',{title:'Uno',text:'Texto privado'})).note,b=(await t.run('saveNote',{title:'Dos',text:'Segunda'})).note;assert(a.id!==b.id);
- assert.equal((await t.run('saveNote',{id:a.id,title:'Uno editado',text:'Actualizada'})).note.id,a.id);
+ const a=(await t.run('saveNote',{title:'Uno',text:'Texto privado',color:'pink'})).note,b=(await t.run('saveNote',{title:'Dos',text:'Segunda'})).note;assert(a.id!==b.id);assert.equal(a.color,'pink');assert.equal(b.color,'yellow');
+ assert.equal((await t.run('saveNote',{id:a.id,title:'Uno editado',text:'Actualizada',color:'blue'})).note.id,a.id);
  assert.equal((await t.run('notes')).notes.length,2);assert((await t.run('saveNote',{title:'x',text:'x'.repeat(12001)})).error);
  assert((await t.run('ask',{prompt:'Hola',consent:false})).error);assert((await t.run('ask',{prompt:'Hola',consent:true})).error);assert.equal(calls,0);
  assert.deepEqual(await t.run('setKey',key),{configured:true});assert(!fs.readFileSync(file).includes(Buffer.from(key)));
- const restored=createTools({file,safeStorage,fetcher});assert.deepEqual(await restored.run('status'),{configured:true});assert.equal((await restored.run('notes')).notes.length,2);
+ const restored=createTools({file,safeStorage,fetcher});assert.deepEqual(await restored.run('status'),{configured:true});assert.equal((await restored.run('notes')).notes.length,2);assert.equal((await restored.run('notes')).notes.find(n=>n.id===a.id).color,'blue');
  assert.deepEqual(await restored.run('ask',{prompt:'Hola',consent:true}),{text:'Respuesta'});assert.equal(calls,1);
  assert.deepEqual(await restored.run('deleteNote',b.id),{ok:true});assert.equal((await restored.run('notes')).notes.length,1);assert.deepEqual(await restored.run('setKey',''),{configured:false});
  const isolated=createTools({file:path.join(dir,'other.dat'),safeStorage,fetcher});assert.deepEqual(await isolated.run('notes'),{notes:[]});
