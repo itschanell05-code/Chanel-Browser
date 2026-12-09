@@ -45,7 +45,11 @@ function configureHookIni(buf,dir){
   if(!key){lines.push(line);continue;}if(seen.has(key))return null;seen.add(key);
   const exe=path.join(dir,sipHooks[key]+'.exe');if(m[2].trim()&&m[2].trim()!==exe)return null;lines.push(key+'='+exe);
  }
- if(settings!==1||seen.size!==Object.keys(sipHooks).length)return null;
+ if(settings!==1)return null;
+ // Older profile INIs may omit unused command keys entirely. Add only absent keys,
+ // without replacing any non-empty third-party command or modifying account settings.
+ const missing=Object.keys(sipHooks).filter(k=>!seen.has(k));
+ if(missing.length){const i=lines.findIndex(line=>/^\s*\[Settings\]\s*$/i.test(line));if(i<0)return null;lines.splice(i+1,0,...missing.map(k=>k+'='+path.join(dir,sipHooks[k]+'.exe')));}
  return Buffer.concat([buf.subarray(0,bom),Buffer.from(lines.join(raw.includes('\r\n')?'\r\n':'\n'),enc)]);
 }
 let startingEngine=false,resettingAccount=false;
