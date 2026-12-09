@@ -84,6 +84,16 @@ p.apply(previousPolicy);
 const setsid='https://accounts.youtube.com/accounts/SetSID';
 assert(p.allowedAuthPopup(setsid,account,projection));assert(p.allowedAuthPopup(setsid,setsid,projection));assert(p.allowedFrame(setsid,account));assert(!p.allowed(setsid));assert(!p.allowedFrame(setsid,projection));assert(!p.allowedAuthPopup(setsid,projection,projection));assert(!p.allowedAuthPopup(setsid,account,'https://evil.com/'));
 for(const url of ['https://www.youtube.com/watch?v=x','https://accounts.youtube.com/','https://accounts.youtube.com.evil.com/accounts/SetSID','https://accounts.youtube.com:444/accounts/SetSID','http://accounts.youtube.com/accounts/SetSID'])assert(!p.allowedAuthPopup(url,account,projection),url);
+// The same exact account-only transitions work in the primary Gmail tab.
+for(const url of [regional,setsid,aux]){
+ assert(p.allowedAuthTransition(url,account),url);
+ assert(!p.allowed(url),url);
+ assert(!p.allowedAuthTransition(url,projection),url);
+ assert(!p.allowedAuthTransition(url,'https://evil.com/'),url);
+}
+for(const url of ['https://youtube.com/','https://www.youtube.com/watch?v=x','https://youtu.be/x','https://m.youtube.com/','https://accounts.youtube.com/','https://www.google.com/search?q=x','https://accounts.youtube.com.evil.com/accounts/SetSID'])assert(!p.allowedAuthTransition(url,account),url);
+p.apply({...previousPolicy,domains:previousPolicy.domains.filter(d=>d!=='accounts.google.com')});
+assert(!p.allowedAuthTransition(setsid,account));p.apply(previousPolicy);
 // Clipboard writes are scoped to same-origin authorized work pages.
 for(const host of ['cc.exprescredito.com','cc.cashimax.com','cc.rapikredito.com']){
  const origin='https://'+host, page=origin+'/workbench/detail';
