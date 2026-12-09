@@ -15,3 +15,6 @@ assert(ACTIONS.has('background'));assert.equal(normalize({available:true,foregro
 assert.equal(normalize({available:true,panelKey:'123:456:789:10'}).panelKey,'123:456:789:10');assert.equal(normalize({available:true,panelKey:'invalid'}).panelKey,'');assert.equal(normalize({available:false,reason:'identify-panel'}).reason,'identify-panel');assert.equal(normalize({available:false,reason:'panel-changed'}).reason,'panel-changed');
 
 assert.equal(normalize({available:true,canDial:true}).canDial,true);assert.equal(normalize({available:true,canDial:'true'}).canDial,false);
+
+assert.equal(normalize({available:true,callPresent:true,canHangup:false}).callPresent,true);
+assert.equal(normalize({available:true,canHangup:true}).callPresent,true);

@@ -32,7 +32,7 @@ internal static class NativePhone {
  static IntPtr Sibling(Panel p,int id,string cls){IntPtr h;if(!p.Controls.TryGetValue(1055,out h))return IntPtr.Zero;var parent=GetParent(h);var matches=p.Children.Where(x=>GetParent(x)==parent&&GetDlgCtrlID(x)==id&&ClassName(x)==cls&&VisibleWithin(x,p.Root)).ToList();return matches.Count==1?matches[0]:IntPtr.Zero;}
  static bool ValidNumber(string number){return Regex.IsMatch(number??"",@"^\+?[0-9]{6,15}$");}
  static bool CanDial(Panel p,string status){return p.Full&&!p.Active&&(status=="online"||status=="registered"||status=="ready")&&Sibling(p,1078,"ComboBox")!=IntPtr.Zero&&Sibling(p,1022,"Button")!=IntPtr.Zero;}
- static void Dial(Panel p,string number){if(!CanDial(p,Status(p))||!ValidNumber(number))throw new InvalidOperationException();var combo=Sibling(p,1078,"ComboBox");var btn=Sibling(p,1022,"Button");var edit=Windows(p.Pid,combo).Where(h=>ClassName(h)=="Edit"&&IsWindowEnabled(h)).ToList();if(edit.Count!=1)throw new InvalidOperationException();object v;if(!AutomationElement.FromHandle(edit[0]).TryGetCurrentPattern(ValuePattern.Pattern,out v))throw new InvalidOperationException();var value=(ValuePattern)v;if(value.Current.IsReadOnly)throw new InvalidOperationException();value.SetValue(number);if(value.Current.Value!=number||!IsWindowEnabled(btn)||!VisibleWithin(btn,p.Root)||EndAvailable(p))throw new InvalidOperationException();object call;if(!AutomationElement.FromHandle(btn).TryGetCurrentPattern(InvokePattern.Pattern,out call))throw new InvalidOperationException();((InvokePattern)call).Invoke();}
+ static void Dial(Panel p,string number){if(!CanDial(p,Status(p))||!ValidNumber(number))throw new InvalidOperationException();var combo=Sibling(p,1078,"ComboBox");var btn=Sibling(p,1022,"Button");var edit=Windows(p.Pid,combo).Where(h=>ClassName(h)=="Edit"&&IsWindowEnabled(h)).ToList();if(edit.Count!=1)throw new InvalidOperationException();object v;if(!AutomationElement.FromHandle(edit[0]).TryGetCurrentPattern(ValuePattern.Pattern,out v))throw new InvalidOperationException();var value=(ValuePattern)v;if(value.Current.IsReadOnly)throw new InvalidOperationException();value.SetValue(number);if(value.Current.Value!=number||!IsWindowEnabled(btn)||!VisibleWithin(btn,p.Root)||CallPresent(p))throw new InvalidOperationException();object call;if(!AutomationElement.FromHandle(btn).TryGetCurrentPattern(InvokePattern.Pattern,out call))throw new InvalidOperationException();((InvokePattern)call).Invoke();}
 
  [StructLayout(LayoutKind.Sequential)] struct FlashInfo {public uint size;public IntPtr hwnd;public uint flags,count,timeout;}
  [DllImport("user32.dll")] static extern bool FlashWindowEx(ref FlashInfo f);
@@ -62,7 +62,7 @@ internal static class NativePhone {
      var map=a.ToDictionary(GetDlgCtrlID,h=>h);
      if(map.Any(x=>ClassName(x.Value)!=(x.Key>=1143?"msctls_trackbar32":"Button")))continue;
      if(!endVisible&&(!full||!VisibleWithin(map[1018],root)||!VisibleWithin(map[1019],root)))continue;
-     var panel=new Panel{Root=root,Controls=map,Children=children,Pid=p.Id,External=external,Visible=IsWindowVisible(root),Full=full,Key=p.Id.ToString()+":"+started.ToString()+":"+root.ToInt64().ToString()+":"+g.Key.ToInt64().ToString()};panel.Active=EndAvailable(panel);result.Add(panel);
+     var panel=new Panel{Root=root,Controls=map,Children=children,Pid=p.Id,External=external,Visible=IsWindowVisible(root),Full=full,Key=p.Id.ToString()+":"+started.ToString()+":"+root.ToInt64().ToString()+":"+g.Key.ToInt64().ToString()};panel.Active=CallPresent(panel);result.Add(panel);
     }
    }
   }return result;
@@ -112,7 +112,8 @@ internal static class NativePhone {
   if(childPid!=(uint)p.Pid||parentPid!=(uint)p.Pid||parent==IntPtr.Zero)throw new InvalidOperationException();
   IntPtr result;if(SendMessageTimeout(parent,0x0111,new IntPtr(1055),h,2,900,out result)==IntPtr.Zero)throw new InvalidOperationException();
  }
- static bool EndAvailable(Panel p){IntPtr h;return p.Controls.TryGetValue(1055,out h)&&VisibleWithin(h,p.Root)&&IsWindowEnabled(h)&&ClassName(h)=="Button";}
+ static bool CallPresent(Panel p){IntPtr h;return p.Controls.TryGetValue(1055,out h)&&VisibleWithin(h,p.Root)&&ClassName(h)=="Button";}
+ static bool EndAvailable(Panel p){return CallPresent(p)&&IsWindowEnabled(p.Controls[1055]);}
  static void Toggle(Panel p,int id){var x=Pattern(p,id,TogglePattern.Pattern) as TogglePattern;if(x==null)throw new InvalidOperationException();x.Toggle();}
  static void Print(object data){Console.WriteLine(new JavaScriptSerializer().Serialize(data));}
  [MTAThread] static int Main(string[] args){
@@ -148,7 +149,7 @@ internal static class NativePhone {
     default:throw new ArgumentException();
    }
    if(action!="state"&&action!="background"&&action!="show"&&action!="identify"&&action!="hangup")backgroundOk=Background(p);
-   Print(new{available=true,panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),backgroundOk=backgroundOk,status=Status(p),canHangup=EndAvailable(p),canDial=CanDial(p,Status(p))&&!EndAvailable(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=true});return 0;
+   Print(new{available=true,panelKey=p.Key,external=p.External,pid=p.Pid,foregroundNative=ForegroundNative(p),backgroundOk=backgroundOk,status=Status(p),callPresent=CallPresent(p),canHangup=EndAvailable(p),canDial=CanDial(p,Status(p))&&!CallPresent(p),speakerLevel=Level(p,1144),micLevel=Level(p,1143),speakerMuted=Mute(p,1019),micMuted=Mute(p,1018),actionOk=true});return 0;
   }catch{Print(new{available=false,reason="native-unavailable"});return 1;}
  }
 }
