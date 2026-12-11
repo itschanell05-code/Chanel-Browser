@@ -9,5 +9,5 @@ function cleanShortcuts(raw){
   seen.add(key);out.push({key,text});
  }return out;
 }
-function cleanPrefs(raw){return {powerText:raw?.powerText===true,shortcuts:cleanShortcuts(Array.isArray(raw?.shortcuts)?raw.shortcuts:[{key:'nn',text:'no contesta'}]),dock:raw?.dock!==false,references:raw?.references===true,never:[...new Set(Array.isArray(raw?.never)?raw.never.filter(v=>supported(v)&&new URL(v).origin===v):[])].slice(0,3)};}
+function cleanPrefs(raw){return {powerText:raw?.powerText===true,shortcuts:cleanShortcuts(Array.isArray(raw?.shortcuts)?raw.shortcuts:[{key:'nn',text:'no contesta'}]),dock:raw?.dock!==false,references:raw?.references===true,workPlan:raw?.workPlan===true,never:[...new Set(Array.isArray(raw?.never)?raw.never.filter(v=>supported(v)&&new URL(v).origin===v):[])].slice(0,3)};}
 module.exports={hosts,supported,cleanPrefs,cleanShortcuts};

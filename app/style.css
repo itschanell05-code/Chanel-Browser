@@ -236,3 +236,10 @@ html.menu-host #panel[data-tool=calculator]{width:min(250px,100%)}html.menu-host
 
 /* AI is a real WebContentsView, aligned with the reserved panel body. */
 html.menu-host #panel[data-tool=gemini]{width:min(430px,100%);height:min(620px,100%);max-height:100%;padding:10px;overflow:hidden}html.menu-host #panel[data-tool=gemini] .paneltop{margin-bottom:5px}html.menu-host #panel[data-tool=gemini] #panelBody{height:calc(100% - 30px)}.ai-status{min-width:0;flex:1;font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ai-action{font-size:11px!important;white-space:nowrap;padding:3px 5px}.ai-placeholder{display:grid;place-items:center;text-align:center;padding:20px;margin-top:15px;color:var(--muted);font-size:12px;min-height:150px}
+
+/* Compact extension list and independent shortcut surface. */
+html.menu-host .function-item{min-height:42px;padding:6px 9px;gap:9px}
+html.menu-host .function-detail strong{font-size:13px;font-weight:600}
+html.menu-host .function-item .extension-list{display:grid;place-items:center;width:29px;min-width:29px;height:27px;padding:0;border-radius:8px;font-size:17px}
+html.menu-host .reference-unlock[hidden]{display:none!important}
+.admin-extensions{margin:12px 0;padding:10px;border:1px solid var(--line);border-radius:12px}.admin-extensions h3{font-size:13px;margin:0 0 8px}.admin-extensions .panel-label{margin:7px 0}
