@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const f=require('../app/functions/registry');
 assert.equal(f.cleanPrefs(null).dock,true);
-assert.deepEqual(f.cleanPrefs({dock:false,never:['https://cc.cashimax.com','https://outside.invalid','https://cc.cashimax.com']}),{powerText:false,shortcuts:[{key:'nn',text:'no contesta'}],dock:false,references:false,never:['https://cc.cashimax.com']});
+assert.deepEqual(f.cleanPrefs({dock:false,never:['https://cc.cashimax.com','https://outside.invalid','https://cc.cashimax.com']}),{powerText:false,shortcuts:[{key:'nn',text:'no contesta'}],dock:false,references:false,workPlan:false,never:['https://cc.cashimax.com']});
 for(const host of f.hosts){assert.equal(f.supported('https://'+host+'/work'),true);assert.equal(f.supported('https://'+host+'.outside.invalid'),false);assert.equal(f.supported('http://'+host),false);}
 assert.equal(f.supported('https://mail.google.com/'),false);
 assert.equal(f.supported('https://cc.cashimax.com:444'),false);
@@ -26,7 +26,7 @@ async function verifyTransaction(){
  ({ticket}=await copy.run(owner,'begin',{rows}));assert((await copy.run(owner,'prepare',{ticket,index:0},()=>false)).disabled);
  console.log('Electron 44+: portapapeles asincrono, dos filas, TSV y cancelacion OK');
 }
-const main=fs.readFileSync(path.join(__dirname,'../app/main.js'),'utf8'),pre=fs.readFileSync(path.join(__dirname,'../app/password-preload.js'),'utf8');assert(main.includes("value.pin!=='1973'"));assert(pre.includes('.slice(0,2)'));assert(pre.includes('!e.isTrusted'));assert(!pre.includes('navigator.clipboard.readText'));console.log('Copiar referencias: una fila, activación local, portapapeles aislado y cancelación OK');
+const main=fs.readFileSync(path.join(__dirname,'../app/main.js'),'utf8'),pre=fs.readFileSync(path.join(__dirname,'../app/password-preload.js'),'utf8');assert(main.includes("extensionPins.verifyPin('references',value.pin"));assert(pre.includes('.slice(0,2)'));assert(pre.includes('!e.isTrusted'));assert(!pre.includes('navigator.clipboard.readText'));console.log('Copiar referencias: una fila, activación local, portapapeles aislado y cancelación OK');
 
 assert(pre.includes("ipcRenderer.on('ne:reference-state'"));assert(pre.includes("document.addEventListener('click',onReferenceClick)"));assert(pre.includes("document.removeEventListener('click',onReferenceClick)"));assert(!pre.includes('rows[0].cells[3]?.contains(e.target)'));assert(!pre.includes('document.hasFocus()'));assert(main.includes('applyDock(w);applyReferences(w,t===current())'));console.log('Referencias: ciclo de activación en páginas abiertas y navegación, restaurado clic original');
 

@@ -1,0 +1,8 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const pins=require('../app/functions/extension-pins'),registry=require('../app/functions/registry'),policy=require('../app/policy');
+assert.equal(registry.cleanPrefs(null).workPlan,false);assert.equal(registry.cleanPrefs({workPlan:true}).workPlan,true);
+const old=policy.validate({domains:['example.com'],downloads:true,media:false,screenshots:true});assert.deepEqual(old.extensionPins,pins.defaults);
+const next=pins.updatePins(old.extensionPins,{workPlan:'912345',references:''});assert.equal(next.references,old.extensionPins.references);assert(pins.verifyPin('workPlan','912345',next));assert(!pins.verifyPin('workPlan','0000',next));assert(!pins.verifyPin('references','912345',next));assert.throws(()=>pins.updatePins(next,{workPlan:'bad'}));assert.throws(()=>pins.validatePins({workPlan:'1234'}));
+const root=path.join(__dirname,'..','app');for(const file of ['main.js','renderer.js','functions/work-plan.js'])new vm.Script(fs.readFileSync(path.join(root,file),'utf8'));
+const main=fs.readFileSync(path.join(root,'main.js'),'utf8'),ui=fs.readFileSync(path.join(root,'renderer.js'),'utf8');assert(main.includes("executeJavaScriptInIsolatedWorld(1004"));assert(main.includes("applyPowerText(w);applyWorkPlan(w)"));assert(main.includes("!process.argv.includes('--no-startup-splash')"));assert(!main.includes("process.argv.includes('--startup-splash')"));assert(ui.includes("id==='powerText'&&toggle.checked"));assert(ui.includes("open('shortcuts')"));assert(ui.includes("draft.extensionPinChanges"));console.log('Extensiones: migración, claves independientes, validación, sintaxis e integración estática OK');

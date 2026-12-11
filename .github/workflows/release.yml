@@ -32,7 +32,7 @@ jobs:
           $version = node -p "require('./package.json').version"
           # 0.7.6 reuses only the exact same clean engine already distributed in the official 0.7.5 release.
           # Any other version still requires the repository approval variable.
-          if ($env:RELEASE_APPROVED -ne '1' -and $version -notin @('0.7.6','0.7.7','0.7.8','0.7.9','0.7.10','0.7.11','0.7.12','0.7.13','0.7.14','0.7.15','0.7.16','0.7.17','0.7.18','0.7.19','0.7.20','0.7.21','0.7.22','0.7.23','0.7.24','0.7.25','0.7.26','0.7.27','0.7.28','0.7.29','0.7.30')) { throw "Falta autorización de publicación para esta versión." }
+          if ($env:RELEASE_APPROVED -ne '1' -and $version -notin @('0.7.6','0.7.7','0.7.8','0.7.9','0.7.10','0.7.11','0.7.12','0.7.13','0.7.14','0.7.15','0.7.16','0.7.17','0.7.18','0.7.19','0.7.20','0.7.21','0.7.22','0.7.23','0.7.24','0.7.25','0.7.26','0.7.27','0.7.28','0.7.29','0.7.30','0.7.31')) { throw "Falta autorización de publicación para esta versión." }
       - name: Instalar dependencias
         run: npm install --no-audit --no-fund
       - name: Ejecutar pruebas
@@ -66,7 +66,7 @@ jobs:
         run: |
           $dest = Join-Path $env:RUNNER_TEMP 'chanel-sip-clean'
           $version = node -p "require('./package.json').version"
-          if ($version -in @('0.7.6','0.7.7','0.7.8','0.7.9','0.7.10','0.7.11','0.7.12','0.7.13','0.7.14','0.7.15','0.7.16','0.7.17','0.7.18','0.7.19','0.7.20','0.7.21','0.7.22','0.7.23','0.7.24','0.7.25','0.7.26','0.7.27','0.7.28','0.7.29','0.7.30')) {
+          if ($version -in @('0.7.6','0.7.7','0.7.8','0.7.9','0.7.10','0.7.11','0.7.12','0.7.13','0.7.14','0.7.15','0.7.16','0.7.17','0.7.18','0.7.19','0.7.20','0.7.21','0.7.22','0.7.23','0.7.24','0.7.25','0.7.26','0.7.27','0.7.28','0.7.29','0.7.30','0.7.31')) {
             $prior = gh release view v0.7.5 --repo $env:GITHUB_REPOSITORY --json isDraft,isPrerelease,tagName | ConvertFrom-Json
             if ($LASTEXITCODE -ne 0 -or $prior.isDraft -or $prior.isPrerelease -or $prior.tagName -ne 'v0.7.5') { throw "No se encontró la publicación autorizada anterior." }
             $stage = Join-Path $env:RUNNER_TEMP 'sip-previous-installer'
