@@ -1,5 +1,5 @@
 {
-  "revision": 18,
+  "revision": 19,
   "config": {
     "domains": [
       "cc.exprescredito.com",
@@ -45,6 +45,6 @@
     ],
     "screenshots": true,
     "downloads": true,
-    "media": false
+    "media": true
   }
 }
