@@ -18,7 +18,7 @@
   const visible = e => !!(e?.isConnected && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none');
   const sleep = ms => new Promise(r=>setTimeout(r,ms));
   function active(){if(signal.aborted) throw Error('Módulo desactivado.');}
-  async function wait(test,label,timeout=8000){const start=performance.now();while(performance.now()-start<timeout){active();const v=test();if(v)return v;await sleep(20);}throw Error('No se pudo verificar: '+label);}
+  async function wait(test,label,timeout=8000){const start=performance.now();while(performance.now()-start<timeout){active();const v=test();if(v)return v;await sleep(40);}throw Error('No se pudo verificar: '+label);}
   const svg = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.6"/><path class="cv4-path" d="m7.5 12 3 3 6-6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const style=document.createElement('style');
   style.textContent=`${HIDE}{display:none!important;pointer-events:none!important}
@@ -32,8 +32,63 @@
   function position(){if(!panel||!anchor)return;const r=anchor.getBoundingClientRect(),w=panel.offsetWidth,h=panel.offsetHeight;panel.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px';panel.style.top=Math.max(8,Math.min(r.bottom+8+h>innerHeight?r.top-h-8:r.bottom+8,innerHeight-h-8))+'px';}
   function mount(button,kind){close();anchor=button;anchor.setAttribute('aria-expanded','true');panel=document.createElement('section');panel.className='cv4-panel';panel.dataset.kind=kind;panel.setAttribute('role','dialog');panel.setAttribute('aria-label',kind==='menu'?'Estado de llamada':'Registrar llamada');for(const type of ['click','dblclick','pointerdown','pointerup','mousedown','mouseup','submit'])panel.addEventListener(type,e=>e.stopPropagation());document.body.append(panel);return panel;}
   function sync(){if(signal.aborted)return;document.querySelectorAll(CHECK).forEach(e=>{if(!e.previousElementSibling?.matches(INF))e.remove();});document.querySelectorAll(INF).forEach(e=>{if(e.nextElementSibling?.matches(CHECK))return;const b=document.createElement('button');b.type='button';b.className='cv4-check';b.innerHTML=svg;b.title='Estado de llamada';b.setAttribute('aria-label',b.title);b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-expanded','false');const size=e.querySelector('img')?.getBoundingClientRect().width;if(size>=12&&size<=48)b.style.width=b.style.height=size+'px';e.after(b);});if(anchor&&!anchor.isConnected&&!busy)close();}
-  const observer=new MutationObserver(()=>{if(!frame&&!signal.aborted)frame=requestAnimationFrame(()=>{frame=0;sync();});});observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-tracking-name']});
-  function contactFrom(b){const row=b.closest('tr,[role=row]');const cells=[...(row?.children||[])].filter(e=>e.matches('td,[role=cell]'));const text=e=>{const l=e.querySelector('.vxe-cell--label');return (l?.getAttribute('title')||l?.querySelector('[title]')?.getAttribute('title')||l?.textContent||e.textContent||'').trim();};if(cells.length<4)throw Error('No se identificó la estructura de la fila.');const c={row,register:row.querySelector(REG),phone:phone(text(cells[0])),type:text(cells[1]),relation:text(cells[2]),name:text(cells[3])};if(!c.phone||!c.register)throw Error('No se encontró teléfono o botón de registro.');return c;}
+  const observer=new MutationObserver(records=>{if(frame||signal.aborted)return;const relevant=n=>n?.nodeType===1&&(n.matches(INF+','+CHECK)||n.querySelector(INF+','+CHECK));if(!records.some(r=>r.type==='attributes'||[...r.addedNodes,...r.removedNodes].some(relevant)))return;frame=requestAnimationFrame(()=>{frame=0;sync();});});observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-tracking-name']});
+  // VXE renders independent main/left/right copies of the same logical row.
+  // Never correlate rows by visual order: virtualization can recycle DOM nodes.
+  const ROW='tr,[role=row]', WRAPPER='.vxe-table--render-wrapper';
+  const MAIN='.vxe-table--main-wrapper table.vxe-table--body';
+  const HEAD='.vxe-table--main-wrapper table.vxe-table--header th';
+  function rowIdentity(row){for(const key of ['rowid','data-rowid','data-row-key','aria-rowindex']){const value=row?.getAttribute(key);if(value&&value.trim())return {key,value};}return null;}
+  function sameIdentity(row,id){return !!id&&row?.getAttribute(id.key)===id.value;}
+  function cellText(e){const l=e?.querySelector('.vxe-cell--label');return (l?.getAttribute('title')||l?.querySelector('[title]')?.getAttribute('title')||e?.getAttribute('title')||l?.textContent||e?.textContent||'').trim();}
+  function columns(headers,cells){
+    const names=headers.map(h=>norm(cellText(h)));
+    const predicates=[n=>/^(numero de tele|telefono|numero telefonico)/.test(n),n=>/^tipo de tele/.test(n),n=>/^relacion con el contacto/.test(n),n=>n==='nombre'||n==='nombre del contacto'];
+    const indices=predicates.map(test=>{const matches=names.map((n,i)=>test(n)?i:-1).filter(i=>i>=0);return matches.length===1?matches[0]:-1;});
+    if(indices.some(i=>i<0))return null;
+    const picked=indices.map(i=>{const h=headers[i],id=h.getAttribute('colid')||h.getAttribute('data-colid');if(id){const found=cells.filter(c=>(c.getAttribute('colid')||c.getAttribute('data-colid'))===id);if(found.length===1)return found[0];if(found.length>1)return null;}return cells.length===headers.length?cells[i]:null;});
+    return picked.every(Boolean)&&new Set(picked).size===4?picked:null;
+  }
+  function contactFrom(b){
+    const source=b?.closest(ROW);if(!source||!source.isConnected)throw Error('No se encontró la fila del contacto.');
+    const wrapper=source.closest(WRAPPER),id=rowIdentity(source);
+    let row=source,related=[source],fields;
+    const cellsOf=r=>[...r.children].filter(e=>e.matches('td,[role=cell],[role=gridcell]'));
+    if(wrapper){
+      const table=wrapper.querySelector(MAIN),headers=[...wrapper.querySelectorAll(HEAD)];
+      if(!table||!headers.length)throw Error('No se encontró la tabla principal de contactos.');
+      if(source.closest(MAIN)!==table){
+        if(!id)throw Error('La fila fija no tiene identificador; no se puede verificar el contacto.');
+        const matches=[...table.querySelectorAll('tbody > tr,[role=row]')].filter(r=>sameIdentity(r,id)&&r.closest(WRAPPER)===wrapper);
+        if(matches.length!==1)throw Error('No se pudo vincular de forma única la fila fija con el contacto.');
+        row=matches[0];
+      }
+      if(id)related=[...new Set([source,row,...[...wrapper.querySelectorAll('tbody > tr,[role=row]')].filter(r=>r.closest(WRAPPER)===wrapper&&sameIdentity(r,id))])];
+      else related=[row];
+      fields=columns(headers,cellsOf(row));
+    }else{
+      // Normal HTML table: read its own headers, never another table.
+      const table=source.closest('table');const headers=[...(table?.querySelectorAll('thead tr:last-child th')||[])];
+      const cells=cellsOf(source);fields=headers.length?columns(headers,cells):(cells.length>=4?[...cells.slice(0,4)]:null);
+    }
+    if(!fields)throw Error('No se identificaron las columnas del contacto.');
+    const [number,type,relation,name]=fields.map(cellText);
+    const registerIn=r=>[...r.querySelectorAll(REG)].filter(x=>visible(x)&&!x.disabled&&x.getAttribute('aria-disabled')!=='true');
+    let options=registerIn(source);if(!options.length)options=registerIn(row);
+    if(!options.length)options=[...new Set(related.flatMap(registerIn))];
+    if(options.length!==1)throw Error('No se encontró un botón de registro único para este contacto.');
+    const c={row,source,wrapper,id,register:options[0],phone:phone(number),type,relation,name};
+    if(!c.phone||!c.name||!c.type||!c.relation)throw Error('No se pudieron verificar los datos del contacto.');
+    return c;
+  }
+  function phoneMatches(a,b){
+    if(!a||!b||a.length!==b.length)return false;
+    if(a===b)return a.replace(/\D/g,'').length>=4;
+    if(a.includes('*')&&b.includes('*'))return false;
+    let known=0;for(let i=0;i<a.length;i++){if(a[i]==='*'||b[i]==='*')continue;if(a[i]!==b[i])return false;known++;}
+    return known>=4;
+  }
+  function sameContact(a,b){return a.wrapper===b.wrapper&&a.row===b.row&&a.source===b.source&&a.register===b.register&&(!a.id||sameIdentity(b.source,a.id)&&sameIdentity(b.row,a.id))&&['phone','name','type','relation'].every(k=>norm(a[k])===norm(b[k]));}
   function menu(b){const p=mount(b,'menu');const actions=[...RESULTS.map(([label,color])=>({label,color,kind:'call'})),...CHANNELS.map(([label,color])=>({label,color,kind:'channel'}))];for(const action of actions){const item=document.createElement('button');item.type='button';item.className='cv4-option';const dot=document.createElement('span');dot.className='cv4-dot';dot.style.background=action.color;const t=document.createElement('span');t.textContent=action.label;item.append(dot,t);item.onclick=event=>{event.stopPropagation();if(busy)return;try{draftPanel(b,contactFrom(b),action.label,action.color,action.kind);}catch(e){p.textContent=e.message;}};p.append(item);}position();p.querySelector('button')?.focus({preventScroll:true});}
   function field(form,name){return [...form.querySelectorAll('input,textarea')].find(e=>e.name===name);}
   function findForm(){const inputs=[...document.querySelectorAll('input[name="contactPhone"]')].filter(e=>visible(e.closest('.el-select')));if(inputs.length>1)throw Error('Hay varios formularios abiertos.');return inputs[0]?.closest('.el-dialog,[role="dialog"],.el-drawer')||inputs[0]?.closest('form')||null;}
@@ -49,7 +104,7 @@
   async function findOption(input,label){const list=await openSelect(input);const item=[...list.querySelectorAll('[role=option]')].find(e=>norm(labelOf(e))===norm(label))||await traverse(input,e=>norm(labelOf(e))===norm(label)?e:null);if(!item)throw Error('Opción no encontrada: '+label);return item;}
   async function choose(input,label){if(norm(selectedText(input))!==norm(label)){const e=await findOption(input,label);if(!enabled(e))throw Error('Opción deshabilitada: '+label);e.click();await wait(()=>norm(selectedText(input))===norm(label),'selección '+label);}await closeSelect(input);}
   function compatible(a,b){a=norm(a);b=norm(b);if(!a||!b)return false;if(a===b)return true;const p=a.replace(/(?:\.{3}|…)$/,'');return p!==a&&p.length>=3&&b.startsWith(p);}
-  async function chooseContact(form,c){const input=field(form,'contactPhone');const options=await scan(input);const matches=options.filter(o=>{const p=o.label.split('|').map(x=>x.trim());return o.enabled&&p.length>=4&&phone(p[0])===c.phone&&compatible(c.name,p[1])&&compatible(c.type,p[2])&&compatible(c.relation,p[3]);});if(matches.length!==1){await closeSelect(input);throw Error('Contacto ambiguo o no encontrado. Selección manual necesaria.');}await choose(input,matches[0].label);return matches[0].label;}
+  async function chooseContact(form,c){const input=field(form,'contactPhone');const options=await scan(input);const matches=options.filter(o=>{const p=o.label.split('|').map(x=>x.trim());return o.enabled&&p.length>=4&&phoneMatches(phone(p[0]),c.phone)&&compatible(c.name,p[1])&&compatible(c.type,p[2])&&compatible(c.relation,p[3]);});if(matches.length!==1){await closeSelect(input);throw Error('Contacto ambiguo o no encontrado. Selección manual necesaria.');}await choose(input,matches[0].label);return matches[0].label;}
   const orderKey = label => norm(label.split('|')[0]);
   async function allOrders(form) {
     let expected = null;
@@ -120,9 +175,9 @@
   async function automate(c,d,report){
     active();
     if(findForm())throw Error('Cierra la gestión abierta antes de iniciar otra.');
-    if(!c.row.isConnected||!c.register.isConnected)throw Error('La fila cambió. Selecciona nuevamente el contacto.');
+    if(!c.source.isConnected||!c.row.isConnected||!c.register.isConnected)throw Error('La fila cambió. Selecciona nuevamente el contacto.');
     const current=contactFrom(anchor);
-    if(current.phone!==c.phone||current.name!==c.name||current.row!==c.row)throw Error('El contacto cambió.');
+    if(!sameContact(c,current))throw Error('El contacto cambió.');
     report('Abriendo gestión…');opening=c.register;try{c.register.click();}finally{opening=null;}
     const form=await wait(findForm,'Agregar gestión');
     const started=performance.now();
@@ -162,7 +217,7 @@
 
   function toast(message){const e=document.createElement('div');e.className='cv4-panel';e.style.cssText='bottom:16px;right:16px';e.setAttribute('role','status');e.textContent=message;document.body.append(e);setTimeout(()=>e.remove(),6500);}
   function draftPanel(b,c,status,color,kind='call'){const channel=kind==='channel'?CHANNELS.find(x=>x[0]===status):null;const p=mount(b,'draft');p.innerHTML=`<div class="cv4-head"><span></span><button type="button" class="cv4-close" aria-label="Cerrar">×</button></div><div class="cv4-info"></div><form><div class="cv4-promise"><span class="cv4-label">¿Promesa de Pago?</span><div class="cv4-seg"><button type="button" data-p="yes" aria-pressed="false">Sí</button><button type="button" data-p="no" aria-pressed="true">No</button></div><div class="cv4-date" hidden><label for="cv4-date">Fecha y hora</label><input id="cv4-date" type="datetime-local" disabled></div></div><label for="cv4-summary">Resumen:</label><textarea id="cv4-summary" maxlength="999" required placeholder="Resumen de la llamada..."></textarea><div class="cv4-msg" role="status" aria-live="polite"></div><div class="cv4-foot"><button type="submit" class="cv4-ok" aria-label="Confirmar gestión" title="Confirmar gestión">${svg}</button><span class="cv4-count">0/999</span></div></form>`;p.querySelector('.cv4-head span').textContent=status;p.querySelector('.cv4-info').textContent=[c.phone,c.name,c.type,c.relation].join(' | ');const form=p.querySelector('form'),date=p.querySelector('input'),summary=p.querySelector('textarea'),msg=p.querySelector('.cv4-msg'),confirm=p.querySelector('.cv4-ok'),closer=p.querySelector('.cv4-close');let promise=false;const now=new Date();date.min=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16);p.querySelector('.cv4-promise').hidden=kind==='channel'||status!==RESULTS[0][0];if(channel)summary.value=channel[3];else if(status!==RESULTS[0][0])summary.value=status;summary.placeholder=kind==='channel'?'Contenido del seguimiento...':'Resumen de la llamada...';const count=()=>p.querySelector('.cv4-count').textContent=summary.value.length+'/999';count();summary.oninput=count;closer.onclick=()=>{if(!busy)close();};for(const btn of p.querySelectorAll('[data-p]'))btn.onclick=()=>{if(busy)return;promise=btn.dataset.p==='yes';for(const item of p.querySelectorAll('[data-p]'))item.setAttribute('aria-pressed',String(item===btn));p.querySelector('.cv4-date').hidden=!promise;date.disabled=!promise;date.required=promise;if(!promise)date.value='';position();};const report=(text,error=false)=>{msg.textContent=text;msg.classList.toggle('error',error);};form.onsubmit=async event=>{event.preventDefault();event.stopImmediatePropagation();if(busy||p.dataset.started==='true')return;if(!summary.value.trim())return report('Escribe el resumen.',true);if(promise&&(!date.value||!Number.isFinite(new Date(date.value).getTime())||new Date(date.value).getTime()<=Date.now()))return report('Selecciona una fecha y hora futura.',true);busy=true;p.dataset.started='true';const controls=[...p.querySelectorAll('button,input,textarea')];const previous=controls.map(e=>e.disabled);controls.forEach(e=>e.disabled=true);lastDraft=Object.freeze({kind,status,collectType:channel?.[2]||null,promise:kind==='channel'?false:promise,date:kind==='channel'?null:(promise?date.value:null),summary:summary.value.trim()});try{const result=await automate(c,lastDraft,report);if(result.submitted&&b.isConnected){b.style.color=color;b.title=status;}close();toast(result.message);}catch(e){console.error('[Chanel V7]',e);report(e.message+' Cierra esta ventana y revisa la gestión original antes de repetir.',true);}finally{busy=false;controls.forEach((e,i)=>e.disabled=previous[i]);}};position();summary.focus({preventScroll:true});}
-  document.addEventListener('click',event=>{const target=event.target instanceof Element?event.target:null;const reg=target?.closest(REG);if(reg&&busy&&reg!==opening){event.preventDefault();event.stopImmediatePropagation();return;}const b=target?.closest(CHECK);if(!b)return;event.preventDefault();event.stopImmediatePropagation();if(busy||findForm())return;if(anchor===b&&panel)close();else menu(b);},{capture:true,signal});
+  document.addEventListener('click',event=>{const target=event.target instanceof Element?event.target:null;const reg=target?.closest(REG);if(reg&&busy&&reg!==opening){event.preventDefault();event.stopImmediatePropagation();return;}const b=target?.closest(CHECK);if(!b)return;event.preventDefault();event.stopImmediatePropagation();if(!event.isTrusted||busy||findForm())return;if(anchor===b&&panel)close();else menu(b);},{capture:true,signal});
   document.addEventListener('pointerdown',event=>{if(panel&&!busy&&!panel.contains(event.target)&&!anchor?.contains(event.target))close();},{capture:true,signal});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&panel&&!busy){event.preventDefault();const b=anchor;close();b?.focus({preventScroll:true});}},{signal});window.addEventListener('resize',position,{signal});
   window[KEY]=Object.freeze({getDraft:()=>lastDraft?{...lastDraft}:null,destroy(){controller.abort();observer.disconnect();if(frame)cancelAnimationFrame(frame);close();style.remove();document.querySelectorAll(CHECK).forEach(e=>e.remove());lastDraft=null;delete window[KEY];}});sync();console.info('[Chanel V7] Instalado. Guardado automático:',AUTO_SAVE);
