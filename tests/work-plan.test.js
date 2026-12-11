@@ -17,10 +17,10 @@ function fixture(){
  return {all,mainRows,make,data,m1,m2,right1,right2,reg1,reg2,button:r=>({closest:s=>s===ROW?r:null})};
 }
 const f=fixture(),a=api.contactFrom(f.button(f.right1)),b=api.contactFrom(f.button(f.right2));assert.equal(a.name,'ANA PRUEBA');assert.equal(a.phone,'663****92');assert.equal(a.register,f.reg1);assert.equal(a.row,f.m1);assert.equal(b.register,f.reg2);assert.equal(b.name,'BEA PRUEBA');
-assert(api.sameContact(a,api.contactFrom(f.button(f.right1))));assert(!api.sameContact(a,b));assert.equal(api.contactFrom(f.button(f.m1)).register,f.reg1);
+const other=fixture();assert(!api.sameContact(a,api.contactFrom(other.button(other.right1))));assert(api.sameContact(a,api.contactFrom(f.button(f.right1))));assert(!api.sameContact(a,b));assert.equal(api.contactFrom(f.button(f.m1)).register,f.reg1);
 const missing=f.make(null,false,[cell('','c4')],f.reg1);assert.throws(()=>api.contactFrom(f.button(missing)),/identificador/);
 const orphan=f.make('unknown',false,[cell('','c4')],f.reg1);assert.throws(()=>api.contactFrom(f.button(orphan)),/única/);
-f.m1.children[3].textContent='CAMBIO';assert(!api.sameContact(a,api.contactFrom(f.button(f.right1))));
+const original=f.m1.children;f.m1.children=[original[3],original[1],original[2],original[0],original[4],original[5]];assert.equal(api.contactFrom(f.button(f.right1)).name,'ANA PRUEBA');f.m1.children=original;f.m1.children[3].textContent='CAMBIO';assert(!api.sameContact(a,api.contactFrom(f.button(f.right1))));
 f.mainRows.push(f.m1);assert.throws(()=>api.contactFrom(f.button(f.right1)),/única/);
 assert(api.phoneMatches('663****92','663123492'));assert(api.phoneMatches('663****92','663****92'));assert(!api.phoneMatches('663****92','663123493'));assert(!api.phoneMatches('6*******2','663123492'));assert(!api.phoneMatches('663****92','66*****92'));
 console.log('Plan de trabajo: tablas fijas, filas reordenadas, contactos ambiguos, máscaras y reciclaje DOM OK');

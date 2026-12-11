@@ -38,7 +38,7 @@
   const ROW='tr,[role=row]', WRAPPER='.vxe-table--render-wrapper';
   const MAIN='.vxe-table--main-wrapper table.vxe-table--body';
   const HEAD='.vxe-table--main-wrapper table.vxe-table--header th';
-  function rowIdentity(row){for(const key of ['rowid','data-rowid','data-row-key','aria-rowindex']){const value=row?.getAttribute(key);if(value&&value.trim())return {key,value};}return null;}
+  function rowIdentity(row){for(const key of ['rowid','data-rowid','data-row-key','data-row-id']){const value=row?.getAttribute(key);if(value&&value.trim())return {key,value};}return null;}
   function sameIdentity(row,id){return !!id&&row?.getAttribute(id.key)===id.value;}
   function cellText(e){const l=e?.querySelector('.vxe-cell--label');return (l?.getAttribute('title')||l?.querySelector('[title]')?.getAttribute('title')||e?.getAttribute('title')||l?.textContent||e?.textContent||'').trim();}
   function columns(headers,cells){
@@ -46,7 +46,7 @@
     const predicates=[n=>/^(numero de tele|telefono|numero telefonico)/.test(n),n=>/^tipo de tele/.test(n),n=>/^relacion con el contacto/.test(n),n=>n==='nombre'||n==='nombre del contacto'];
     const indices=predicates.map(test=>{const matches=names.map((n,i)=>test(n)?i:-1).filter(i=>i>=0);return matches.length===1?matches[0]:-1;});
     if(indices.some(i=>i<0))return null;
-    const picked=indices.map(i=>{const h=headers[i],id=h.getAttribute('colid')||h.getAttribute('data-colid');if(id){const found=cells.filter(c=>(c.getAttribute('colid')||c.getAttribute('data-colid'))===id);if(found.length===1)return found[0];if(found.length>1)return null;}return cells.length===headers.length?cells[i]:null;});
+    const picked=indices.map(i=>{const h=headers[i],id=h.getAttribute('colid')||h.getAttribute('data-colid');if(id){const found=cells.filter(c=>(c.getAttribute('colid')||c.getAttribute('data-colid'))===id);if(found.length===1)return found[0];if(found.length>1||cells.some(c=>c.getAttribute('colid')||c.getAttribute('data-colid')))return null;}return cells.length===headers.length?cells[i]:null;});
     return picked.every(Boolean)&&new Set(picked).size===4?picked:null;
   }
   function contactFrom(b){
