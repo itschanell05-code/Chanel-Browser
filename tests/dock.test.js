@@ -46,7 +46,7 @@ assert.equal(JSON.stringify(t.collectNewNotices([fresh,old],x=>x)),JSON.stringif
 assert.equal(t.collectNewNotices([fresh,old],x=>x).length,0);
 assert.equal(JSON.stringify(t.collectNewNotices([pledge,fresh,old],x=>x)),JSON.stringify(['Recuerda tu compromiso de pago']));
 assert.equal(t.collectNewNotices([r(4,'Cobranza exitosa','2026-12-06T11:00:00Z')],x=>x).length,0);
-assert.ok(src.includes("bell.classList.add('cd3-bell')"));assert.ok(src.includes("group.append(bell,sep())"));
+assert.ok(src.includes("bell.classList.add('cd3-bell')"));assert.ok(src.includes("group.append(bell)"));assert.ok(src.includes("button('Tipificaciones',glyph('stats'),toggleStats)"));
 assert.ok(!page.includes('getEntriesByType'));console.log('Dock: contexto de página independiente, contador, voces y deduplicación OK (DOM simulado)');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
