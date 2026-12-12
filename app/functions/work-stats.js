@@ -7,7 +7,7 @@
  function decode(raw){if(!raw)return blank();const data=JSON.parse(raw);if(data?.version!==1||!Array.isArray(data.groups)||!data.colors||typeof data.colors!=='object')throw Error('Almacenamiento de tipificaciones no válido.');return {version:1,groups:data.groups.filter(g=>Array.isArray(g?.ids)&&g.ids.length&&g.ids.every(id=>hex.test(id))&&Array.isArray(g.states)).map(g=>({ids:[...new Set(g.ids)],states:[...new Set(g.states.filter(s=>valid.has(s)))]})),colors:Object.fromEntries(Object.entries(data.colors).filter(([k,v])=>hex.test(k)&&valid.has(v)))};}
  let cached=null;const hashes=new Map();
  async function digest(raw){if(!hashes.has(raw)){if(hashes.size>=256)hashes.clear();const task=env.crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)).then(buf=>Array.from(new Uint8Array(buf),v=>v.toString(16).padStart(2,'0')).join(''));hashes.set(raw,task);task.catch(()=>hashes.delete(raw));}return hashes.get(raw);}
- function contactKey(c){return digest('contact:'+JSON.stringify([c.customer||'',c.phone,c.type,c.relation,c.name].map(clean)));}
+ function contactKey(c){return digest('contact:'+JSON.stringify([c.customer||c.scope||'',c.phone,c.type,c.relation,c.name].map(clean)));}
  function fresh(){return decode(env.localStorage.getItem(KEY));}
  function snapshot(){return cached||(cached=fresh());}
  function invalidate(){cached=null;}
