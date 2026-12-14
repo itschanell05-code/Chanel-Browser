@@ -261,9 +261,12 @@ function configureWork(){work=session.fromPartition(profileId==='default'?'persi
   if(p==='persistent-storage'||p==='clipboard-sanitized-write')return true;
   const key=new URL(origin).origin+'|'+p;
   if(workspaceGrants.has(key))return true;
-  if(!request||!win||win.isDestroyed()||!win.isFocused()||wc!==liveContents(current())||overlay)return false;
+  // A Meet window opened by an authorized tab may request media while focused.
+  const meetPopup=p==='media'&&safeHost(page)==='meet.google.com'&&[...popups].find(([popup,info])=>!popup.isDestroyed()&&popup.webContents===wc&&popup.isFocused()&&valid(info.owner)&&allowed(info.openerURL))?.[0];
+  const permissionWindow=meetPopup||win;
+  if(!request||!permissionWindow||permissionWindow.isDestroyed()||!permissionWindow.isFocused()||(!meetPopup&&(wc!==liveContents(current())||overlay)))return false;
   const permissionName=p==='notifications'?'notificaciones de escritorio':'cámara y micrófono';
-  const decision=dialog.showMessageBoxSync(win,{type:'question',title:'Permiso de Google Workspace',message:'¿Permitir '+permissionName+'?',detail:new URL(origin).origin+' · Solo durante esta sesión de Chanel Browser.',buttons:['No permitir','Permitir'],defaultId:0,cancelId:0,noLink:true});
+  const decision=dialog.showMessageBoxSync(permissionWindow,{type:'question',title:'Permiso de Google Workspace',message:'¿Permitir '+permissionName+'?',detail:new URL(origin).origin+' · Solo durante esta sesión de Chanel Browser.',buttons:['No permitir','Permitir'],defaultId:0,cancelId:0,noLink:true});
   if(decision!==1||wc.isDestroyed()||wc.getURL()!==page||!policy.workspacePermission(p,origin,page,details))return false;
   workspaceGrants.add(key);return true;
  }
