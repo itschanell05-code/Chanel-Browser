@@ -137,3 +137,18 @@ p.apply({domains:['example.com/path/'],screenshots:true,downloads:false,media:fa
 assert(p.workspaceDownload('https://chat.google.com/u/1/api/get_attachment_url?url_type=DOWNLOAD_URL&attachment_token=test'));assert(p.workspaceDownload('https://drive.usercontent.google.com/download?id=test'));assert(!p.workspaceDownload('https://chat.google.com.evil.test/u/1/api/get_attachment_url?url_type=DOWNLOAD_URL'));assert(!p.workspaceDownload('https://chat.google.com/u/1/api/get_attachment_url?url_type=THUMBNAIL_URL'));
 
 p.apply(p.defaultConfig);assert(p.allowed('https://chatgpt.com/'));assert(p.allowed('https://auth.openai.com/'));assert(p.allowedFrame('https://challenges.cloudflare.com/turnstile/v0/','https://chatgpt.com/'));assert(!p.allowed('https://challenges.cloudflare.com/'));assert(!p.allowedFrame('https://challenges.cloudflare.com/turnstile/v0/','https://cc.cashimax.com/'));assert(!p.allowed('https://chatgpt.com.evil.test/'));assert(!p.allowed('https://www.youtube.com/'));
+
+ // Meet resource frames stay scoped to an authorized Meet page.
+ {
+ const previous=p.getConfig(), meet='https://meet.google.com/abc-defg-hij';
+ p.apply({...p.defaultConfig,media:true,domains:[...p.defaultConfig.domains,'stream.meet.google.com']});
+ const resources=['https://meetings.googleapis.com/a','https://hangouts.googleapis.com/a','https://apps.google.com/a','https://clients6.google.com/a','https://signaler-pa.clients6.google.com/a','https://fonts.gstatic.com/a','https://lh3.googleusercontent.com/a','https://www.google.com/tools/feedback','https://feedback.googleusercontent.com/resources/a','https://play.google.com/log','https://www.googleapis.com/a'];
+ for(const url of resources){assert(p.allowedFrame(url,meet),url);assert(!p.allowed(url),url);assert(!p.allowedFrame(url,'https://cc.exprescredito.com/'),url);}
+ for(const url of ['https://evil.com/','https://meetings.googleapis.com.evil.com/','https://www.google.com/search?q=x','https://www.youtube.com/','http://meetings.googleapis.com/a','https://meetings.googleapis.com:444/a'])assert(!p.allowedFrame(url,meet),url);
+ assert(p.allowed('https://stream.meet.google.com/'));
+ assert(p.workspacePermission('media','https://meet.google.com',meet,{isMainFrame:true,mediaTypes:['audio']}));
+ assert(!p.workspacePermission('media','https://evil.com',meet,{isMainFrame:true,mediaTypes:['audio']}));
+ assert(!p.workspacePermission('media','https://meet.google.com',meet,{isMainFrame:false,mediaTypes:['audio']}));
+ p.apply({...p.getConfig(),media:false});assert(!p.workspacePermission('media','https://meet.google.com',meet,{isMainFrame:true,mediaTypes:['audio']}));
+ p.apply(previous);
+ }
