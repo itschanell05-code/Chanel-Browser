@@ -139,3 +139,13 @@ if(process.isMainFrame){
   if(next!==enabled){enabled=next;if(enabled)document.addEventListener('input',expand,true);else document.removeEventListener('input',expand,true);}
  });
 }
+
+// Only the official top-level Proyecciones site gets these fixed IPC methods.
+if(process.isMainFrame&&['https://chanelproyecciones.space','https://www.chanelproyecciones.space'].includes(location.origin)){
+ contextBridge.exposeInMainWorld('chanelGmailScheduler',Object.freeze({
+  version:1,
+  start:payload=>ipcRenderer.invoke('ne:gmail-scheduler','start',payload),
+  status:()=>ipcRenderer.invoke('ne:gmail-scheduler','status'),
+  cancel:()=>ipcRenderer.invoke('ne:gmail-scheduler','cancel')
+ }));
+}
