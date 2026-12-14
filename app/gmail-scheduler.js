@@ -53,7 +53,7 @@ function gmailStep(action,value){
   const chips=all(c,'[email],[data-email]').map(e=>e.getAttribute('email')||e.getAttribute('data-email')).filter(Boolean).map(x=>x.toLowerCase());
   const editors=all(c,'[contenteditable="true"]').filter(e=>labels(e).some(l=>/^(message body|cuerpo del mensaje|cuerpo del correo)/.test(l)));
   const bodies=editors.map(e=>e.innerText.replace(/\r\n/g,'\n').trim());
-  return new Set(chips).size===1&&chips[0]===value.email&&subject().value===value.subject&&bodies.length===1&&bodies[0]===value.body.trim()&&!all(c,'input[name="cc"],input[name="bcc"]').some(e=>e.value.trim());
+  return chips.length===1&&chips[0]===value.email&&subject().value===value.subject&&bodies.length===1&&bodies[0]===value.body.trim()&&!all(c,'input[name="cc"],input[name="bcc"]').some(e=>e.value.trim());
  }
  if(action==='more'){const c=compose();return !!c&&click(find(c,controls,['more send options','mas opciones de envio','send options','opciones de envio']));}
  if(action==='scheduleMenu')return click(find(document,controls,schedule));
@@ -101,8 +101,11 @@ function createScheduler({BrowserWindow,dialog,session,owner,allowed,sourceValid
  const state=()=>job?{running:job.running,done:job.done,total:job.total,error:job.error||'',phase:job.phase||''}:{running:false,done:0,total:0,error:'',phase:''};
  const stop=()=>{if(job?.running)job.cancel=true;return state();};
  async function run(j,data){
-  let w;
-  const guard=()=>{if(j.cancel||!sourceValid(j.source)||!allowed('https://mail.google.com/')||!w||w.isDestroyed())throw Error('Programación detenida o sesión cambiada.');if(Date.now()>=data.stamp-60000)throw Error('Hora demasiado próxima.');const u=new URL(w.webContents.getURL());if(u.origin!=='https://mail.google.com')throw Error('Gmail necesita una sesión iniciada y autorizada.');};
+  let w;let navigated=false;
+  const onNavigation=(_event,details,_sameDocument,legacyMain)=>{if(typeof details==='object'?details.isMainFrame!==false:legacyMain!==false)navigated=true;};
+  const onDestroyed=()=>{j.cancel=true;};
+  j.source.on('did-start-navigation',onNavigation);j.source.once('destroyed',onDestroyed);
+  const guard=()=>{if(j.cancel||navigated||!sourceValid(j.source)||!allowed('https://mail.google.com/')||!w||w.isDestroyed())throw Error('Programación detenida o sesión cambiada.');if(Date.now()>=data.stamp-60000)throw Error('Hora demasiado próxima.');const u=new URL(w.webContents.getURL());if(u.origin!=='https://mail.google.com')throw Error('Gmail necesita una sesión iniciada y autorizada.');};
   const step=async(a,v=null)=>{guard();return w.webContents.executeJavaScriptInIsolatedWorld(1007,[{code:'('+gmailStep.toString()+')('+JSON.stringify(a)+','+JSON.stringify(v)+')'}]);};
   const wait=async(a,v=null,timeout=15000)=>{const end=Date.now()+timeout;while(Date.now()<end){const x=await step(a,v);if(x)return x;await pause(200);}throw Error('Gmail no confirmó el paso: '+a+'. Revisa la ventana y los Programados antes de repetir.');};
   const input=async(a,text,previous,native=false)=>{await wait(a,previous);guard();if(native){if(!await step('setNative',text))throw Error('Gmail rechazó el valor.');}else await w.webContents.insertText(text);};
@@ -128,7 +131,7 @@ function createScheduler({BrowserWindow,dialog,session,owner,allowed,sourceValid
    }
    j.phase='Lote programado por Gmail.';
   }catch(e){j.error=String(e.message||'No se confirmó la programación.').slice(0,250);j.phase='Detenido. Revisa Programados y Borradores de Gmail.';}
-  finally{j.running=false;if(w&&!w.isDestroyed()){if(!j.error)w.close();else{w.show();w.focus();}}}
+  finally{j.running=false;if(!j.source.isDestroyed()){j.source.removeListener('did-start-navigation',onNavigation);j.source.removeListener('destroyed',onDestroyed);}if(w&&!w.isDestroyed()){if(!j.error)w.close();else{w.show();w.focus();}}}
  }
  async function command(source,action,payload){
   if(!sourceValid(source))return {error:'Origen o sesión no autorizados.'};
