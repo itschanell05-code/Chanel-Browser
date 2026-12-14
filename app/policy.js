@@ -32,13 +32,23 @@ function workspacePermission(permission,requester,top,details={}){
 }
 function googleContext(raw){const u=secureURL(raw);return !!u&&googleRoots.has(u.hostname)&&allowed(raw);}
 function workspaceContentContext(raw){const u=secureURL(raw);return !!u&&allowed(raw)&&['mail.google.com','chat.google.com','docs.google.com','drive.google.com','sheets.google.com','slides.google.com'].includes(u.hostname);}
+// Meet dependencies are frame-only; never enable unrelated top-level navigation.
+function meetContext(raw){const u=secureURL(raw);return !!u&&allowed(raw)&&['meet.google.com','stream.meet.google.com'].includes(u.hostname);}
+function meetFrameURL(raw){const u=secureURL(raw);if(!u)return false;const h=u.hostname;
+ if(h==='www.google.com')return /^\/(?:tools\/feedback|accounts|signin|recaptcha|gsi|oauth|_)(?:\/|$)/.test(u.pathname);
+ if(h==='play.google.com')return /^\/log(?:\/|$)/.test(u.pathname);
+ if(h==='feedback.googleusercontent.com')return /^\/resources(?:\/|$)/.test(u.pathname);
+ return ['meet.google.com','stream.meet.google.com','accounts.google.com','apis.google.com','apps.google.com','chat.google.com','docs.google.com'].includes(h)||
+ ['googleapis.com','gstatic.com','googleusercontent.com'].some(d=>h===d||h.endsWith('.'+d))||
+ /^(?:[a-z0-9-]+\.)?clients[0-9]?\.google\.com$/.test(h);
+}
 function googleChatContext(raw){const u=secureURL(raw);return !!u&&['chat.google.com','mail.google.com'].includes(u.hostname)&&allowed(raw);}
 // Workspace network catalog: Google's documented Gmail/Drive/Meet dependencies
 // plus Chat attachment sandboxes. These are NOT address-bar allowlist entries.
 // Suffix matches require a DNS-label boundary; no arbitrary *.google.com.
 const workspaceExact=new Set([
  'accounts.google.com','account.google.com','myaccount.google.com','consent.google.com',
- 'mail.google.com','mail-attachment.google.com','chat.google.com','meet.google.com',
+ 'stream.meet.google.com','apps.google.com','mail.google.com','mail-attachment.google.com','chat.google.com','meet.google.com',
  'drive.google.com','docs.google.com','sheets.google.com','slides.google.com','googledrive.com',
  'apis.google.com','contacts.google.com','ogs.google.com','play.google.com',
  'gg.google.com','video.google.com','inputtools.google.com','script.google.com',
@@ -135,6 +145,7 @@ function allowedFrame(raw,topURL){
     if(/^data:(?:image\/(?:png|jpeg|gif|webp|avif|bmp)|application\/pdf)(?:;[^,]*)?,/i.test(raw))return true;
     if(pdfFrame(raw,topURL)||workspaceFrameURL(raw))return true;
   }
+  if(meetContext(topURL)&&(meetFrameURL(raw)||typeof raw==='string'&&raw.startsWith('blob:')&&meetFrameURL(raw.slice(5))))return true;
   const u=secureURL(raw);if(!u)return false;
   if(allowed(topURL)&&['chatgpt.com','auth.openai.com'].includes(secureURL(topURL)?.hostname)&&u.hostname==='challenges.cloudflare.com')return true;
   if(['www.google.com','www.recaptcha.net','recaptcha.google.com'].includes(u.hostname)&&u.pathname.startsWith('/recaptcha/'))return true;
