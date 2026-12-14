@@ -3,7 +3,7 @@
   "productName": "Chanel Browser",
   "version": "0.7.34",
   "private": true,
-  "description": "Navegador corporativo Chanel Browser",
+  "description": "Navegador corporativo Chanel Browser con integración de Google Meet y Proyecciones",
   "author": "Chanel Browser",
   "main": "app/main.js",
   "scripts": {
