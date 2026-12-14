@@ -152,3 +152,20 @@ p.apply(p.defaultConfig);assert(p.allowed('https://chatgpt.com/'));assert(p.allo
  p.apply({...p.getConfig(),media:false});assert(!p.workspacePermission('media','https://meet.google.com',meet,{isMainFrame:true,mediaTypes:['audio']}));
  p.apply(previous);
  }
+
+ // Chanel Proyecciones may copy text, never read the clipboard.
+ {
+ const previous=p.getConfig();
+ p.apply({...p.defaultConfig,domains:[...p.defaultConfig.domains,'www.chanelproyecciones.space']});
+ for(const host of ['chanelproyecciones.space','www.chanelproyecciones.space']){
+  const origin='https://'+host, page=origin+'/';
+  assert(p.allowedClipboardWrite('clipboard-sanitized-write',origin,page,{isMainFrame:true}));
+  assert(p.allowedClipboardWrite('clipboard-sanitized-write',page,page,{requestingUrl:page,embeddingOrigin:origin}));
+  for(const permission of ['clipboard-read','clipboard-write','deprecated-sync-clipboard-read'])assert(!p.allowedClipboardWrite(permission,origin,page));
+  for(const requester of ['https://evil.com','https://'+host+'.evil.com','http://'+host,'https://'+host+':444'])assert(!p.allowedClipboardWrite('clipboard-sanitized-write',requester,page));
+  assert(!p.allowedClipboardWrite('clipboard-sanitized-write',origin,page,{embeddingOrigin:'https://evil.com'}));
+ }
+ p.apply({...p.getConfig(),domains:p.getConfig().domains.filter(d=>d!=='chanelproyecciones.space')});
+ assert(!p.allowedClipboardWrite('clipboard-sanitized-write','https://chanelproyecciones.space','https://chanelproyecciones.space/'));
+ p.apply(previous);
+ }
