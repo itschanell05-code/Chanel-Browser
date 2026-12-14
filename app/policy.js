@@ -11,9 +11,9 @@ function allowed(raw){try{const u=new URL(raw);if(u.protocol!=='https:'||u.usern
 // Additional Google resources are frame-only, scoped to an already authorized Google page.
 const googleRoots=new Set(['mail.google.com','chat.google.com','meet.google.com','accounts.google.com','account.google.com','myaccount.google.com','ogs.google.com','docs.google.com','drive.google.com','sheets.google.com','slides.google.com']);
 function secureURL(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port?u:null;}catch{return null;}}
-// Native Copy buttons: only sanitized writes from the three authorized work portals.
+// Native Copy buttons: sanitized writes from authorized work portals and Chanel Proyecciones.
 // Never grant clipboard reads or cross-origin frame access.
-const clipboardWorkHosts=new Set(['cc.exprescredito.com','cc.cashimax.com','cc.rapikredito.com']);
+const clipboardWorkHosts=new Set(['cc.exprescredito.com','cc.cashimax.com','cc.rapikredito.com','chanelproyecciones.space','www.chanelproyecciones.space']);
 function allowedClipboardWrite(permission,requester,top,details={}){
  if(permission!=='clipboard-sanitized-write'||!allowed(top))return false;
  const u=secureURL(requester),t=secureURL(top);
